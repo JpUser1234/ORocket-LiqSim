@@ -1,0 +1,59 @@
+[
+ {
+  "gpu": "A100-40GB",
+  "precision": "64",
+  "dim": 3,
+  "celdas": 1661262,
+  "s_paso": 0.0189,
+  "t": "2026-12-26",
+  "simulado": false
+ },
+ {
+  "gpu": "A100-40GB",
+  "precision": "64",
+  "dim": "cuna",
+  "celdas": 174162,
+  "s_paso": 0.0024,
+  "t": "2026-12-26",
+  "simulado": false
+ },
+ {
+  "gpu": "A100-40GB",
+  "precision": "64",
+  "dim": 3,
+  "celdas": 662218,
+  "s_paso": 0.0077,
+  "t": "2026-12-26",
+  "simulado": false
+ },
+ {
+  "gpu": "A100-40GB",
+  "precision": "64",
+  "dim": 3,
+  "celdas": 1272238,
+  "s_paso": 0.0384,
+  "t": "2026-12-27",
+  "simulado": false,
+  "arbol": true
+ },
+ {
+  "gpu": "A100-40GB",
+  "precision": "64",
+  "dim": 3,
+  "celdas": 1018980,
+  "s_paso": 0.0243,
+  "t": "2026-12-27",
+  "simulado": false,
+  "arbol": true
+ },
+ {
+  "gpu": "A100-40GB",
+  "precision": "64",
+  "dim": 3,
+  "celdas": 490075,
+  "arbol": true,
+  "s_paso": 0.0208,
+  "t": "2026-12-27",
+  "simulado": false
+ }
+]

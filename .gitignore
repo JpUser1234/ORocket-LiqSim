@@ -1,0 +1,21 @@
+__pycache__/
+*.pyc
+.venv/
+.claude/
+
+# lo que genera el programa en cada computadora
+/proyectos/
+/resultados/
+/programa/programa.log
+/reacciones_usuario.json
+
+# CAD: solo los modelos de prueba
+/cad/*
+!/cad/LEEME.md
+!/cad/demo/
+
+# pesados o que se rehacen con los scripts
+/renders/*
+!/renders/Pic/
+/colab/*.zip
+/ui/

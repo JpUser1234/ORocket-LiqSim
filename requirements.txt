@@ -1,0 +1,15 @@
+# Versiones con las que se desarrolló (Python 3.14, Linux)
+jax==0.12.1
+numpy==2.5.5
+scipy==1.18.1
+gmsh==5.0.0
+matplotlib==3.11.2
+contourpy==1.4.0
+pillow==13.0.0
+meshio==5.3.5
+scikit-fem==12.0.2
+PySide6==6.12.1        # la ventana; sin él, el programa se abre en el navegador
+
+# Opcionales
+# modal==1.7.1         # correr en una GPU de Modal
+# CoolProp             # solo para rehacer combustion/refrigerantes.npz
