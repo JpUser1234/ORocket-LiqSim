@@ -15,6 +15,8 @@ from PySide6.QtWebEngineCore import QWebEnginePage
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QMainWindow, QMessageBox
 
+from programa.idioma import T, TM
+
 FONDO, CIAN = "#05080d", "#4de1ff"      # los de estilo.css
 ACCESO = pathlib.Path.home() / ".local/share/applications/motor-cfd.desktop"
 
@@ -49,7 +51,7 @@ class Ventana(QMainWindow):
     def __init__(self, url, en_marcha=lambda: []):
         super().__init__()
         self.en_marcha = en_marcha
-        self.setWindowTitle("Motor CFD")
+        self.setWindowTitle(T("Motor CFD"))
         libre = QApplication.primaryScreen().availableGeometry()
         self.resize(min(1600, libre.width() * 95 // 100), min(1000, libre.height() * 95 // 100))
         self.vista = QWebEngineView(self)
@@ -57,7 +59,7 @@ class Ventana(QMainWindow):
         self.pagina.setBackgroundColor(QColor(FONDO))                # sin destello blanco al abrir
         self.vista.setPage(self.pagina)
         self.vista.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)      # el clic derecho mueve el modelo
-        self.pagina.titleChanged.connect(lambda t: self.setWindowTitle(t or "Motor CFD"))
+        self.pagina.titleChanged.connect(lambda t: self.setWindowTitle(t or T("Motor CFD")))
         self.pagina.renderProcessTerminated.connect(self._se_cayo)
         self.setCentralWidget(self.vista)
         for tecla, accion in (("F11", self._pantalla_completa), ("F5", self.vista.reload), ("Ctrl+Q", self.close),
@@ -82,11 +84,7 @@ class Ventana(QMainWindow):
     def closeEvent(self, ev):
         trabajos = self.en_marcha()
         if trabajos:
-            r = QMessageBox.question(self, "Hay trabajos en marcha",
-                                     "Si cierras se cancelan:\n\n· " + "\n· ".join(trabajos) + "\n\n¿Cerrar de todos modos?",
-                                     QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-                                     QMessageBox.StandardButton.No)
-            if r != QMessageBox.StandardButton.Yes:
+            if not preguntar(T("Hay trabajos en marcha"), T("Si cierras se cancelan:") + "\n\n· " + "\n· ".join(map(TM, trabajos)), T("Cerrar de todos modos"), self):
                 ev.ignore()
                 return
         ev.accept()
@@ -100,28 +98,28 @@ def crear_acceso():
         f.parent.mkdir(parents=True, exist_ok=True)
     icono().pixmap(128, 128).save(str(ico))
     lanzador = pathlib.Path(__file__).resolve().parent / "iniciar.sh"
-    ACCESO.write_text("[Desktop Entry]\nType=Application\nName=Motor CFD\nComment=Importar, mallar y simular motores\n"
+    ACCESO.write_text("[Desktop Entry]\nType=Application\nName=Engine CFD\nName[es]=Motor CFD\nComment=Import, mesh and simulate rocket engines\nComment[es]=Importar, mallar y simular motores\n"
                       f'Exec="{lanzador}"\nIcon=motor-cfd\nTerminal=false\nCategories=Science;Engineering;\n')
-    print(f"Creado {ACCESO}")
+    print(T("Creado {0}", ACCESO))
 
 
 def _app():
     app = QApplication.instance() or QApplication(["motor-cfd"])
-    app.setApplicationName("Motor CFD")
+    app.setApplicationName(T("Motor CFD"))
     if ACCESO.exists():
         app.setDesktopFileName(ACCESO.stem)      # une la ventana con su entrada del menú (nombre e icono)
     app.setWindowIcon(icono())
     return app
 
 
-def preguntar(titulo, texto, boton):
-    """Pregunta de sí o no antes de abrir la ventana. Devuelve True solo si se pulsa `boton`."""
+def preguntar(titulo, texto, boton, encima=None):
+    """Pregunta de sí o no, antes de abrir la ventana o `encima` de ella. Devuelve True solo si se pulsa `boton`."""
     global _APP
     _APP = _app()
-    m = QMessageBox(QMessageBox.Icon.Question, "Motor CFD", f"<b>{titulo}</b>")
+    m = QMessageBox(QMessageBox.Icon.Question, T("Motor CFD"), f"<b>{titulo}</b>", parent=encima)
     m.setInformativeText(texto)
     si = m.addButton(boton, QMessageBox.ButtonRole.AcceptRole)
-    m.addButton("Cancelar", QMessageBox.ButtonRole.RejectRole)
+    m.setDefaultButton(m.addButton(T("Cancelar"), QMessageBox.ButtonRole.RejectRole))
     m.exec()
     return m.clickedButton() is si
 

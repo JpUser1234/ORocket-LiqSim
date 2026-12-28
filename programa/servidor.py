@@ -33,7 +33,7 @@ from programa.mallador import asignacion, contornos, huella_gas  # noqa: E402
 from programa.trabajos import Gestor, PY  # noqa: E402
 from remoto.paquete import CASOS, clave as clave_dim, opciones_solver  # noqa: E402
 from remoto.colab_general import armar as armar_cuaderno, traer as traer_resultados  # noqa: E402
-from programa import termico_vista  # noqa: E402
+from programa import idioma, termico_vista  # noqa: E402
 import entradas as ENTRADAS  # noqa: E402
 from entradas import REMOTO  # noqa: E402
 
@@ -47,7 +47,7 @@ T_INICIO = time.time()
 def version_codigo():
     """Huella del código del programa: si el servidor que ocupa el puerto tiene otra, es de una versión anterior."""
     h = hashlib.md5()
-    for f in sorted([*AQUI.glob("*.py"), *WEB.glob("*.*"), *(RAIZ / "geometria").glob("*.py"), *(RAIZ / "remoto").glob("*.py"), RAIZ / "entradas.py"]):
+    for f in sorted([*AQUI.glob("*.py"), *WEB.glob("*.*"), *(WEB / "idiomas").glob("*.json"), *(RAIZ / "geometria").glob("*.py"), *(RAIZ / "remoto").glob("*.py"), RAIZ / "entradas.py"]):
         h.update(f.name.encode() + f.read_bytes())
     return h.hexdigest()[:12]
 
@@ -977,10 +977,21 @@ def accion_equilibrio(q):
         return dict(_con_cfd(rx, _resumen(rx, clave, of, pc)), pc_psi=pc, seg=round(time.time() - t0, 2))
 
 
+def accion_idioma(q):
+    idioma.guardar(q.get("idioma"))
+    return dict(idioma=idioma.idioma())
+
+
+def _pagina():
+    """index.html en el idioma elegido: la interfaz lee cuál es en <html lang>."""
+    s = (WEB / "index.html").read_text(encoding="utf-8")
+    return s.replace('<html lang="es">', f'<html lang="{idioma.idioma()}">').replace("Motor CFD", idioma.T("Motor CFD")).replace("Cargando…", idioma.T("Cargando…"))
+
+
 GET = {"/api/proyectos": accion_proyectos, "/api/uso": accion_uso, "/api/bordes": accion_bordes, "/api/trabajos": accion_trabajos,
        "/api/salud": accion_salud, "/api/ocupado": accion_ocupado, "/api/resultado": accion_resultado, "/api/reacciones": accion_reacciones, "/api/propelentes": accion_propelentes, "/api/equipo": accion_equipo, "/api/modal": accion_modal, "/api/cuerpos": accion_cuerpos, "/api/videos": accion_videos,
        "/api/termico_malla": accion_termico_malla, "/api/termico_T": accion_termico_T, "/api/canales": accion_canales}
-POST = {"/api/cortar": accion_cortar, "/api/borrar": accion_borrar, "/api/modelo": accion_modelo, "/api/abrir": accion_abrir, "/api/guardar": accion_guardar, "/api/importar": accion_importar,
+POST = {"/api/idioma": accion_idioma, "/api/cortar": accion_cortar, "/api/borrar": accion_borrar, "/api/modelo": accion_modelo, "/api/abrir": accion_abrir, "/api/guardar": accion_guardar, "/api/importar": accion_importar,
         "/api/semilla": accion_semilla, "/api/canal": accion_canal, "/api/dividir": accion_dividir, "/api/eje": accion_eje, "/api/gas": accion_gas, "/api/mallar": accion_mallar,
         "/api/cfd": accion_cfd, "/api/modal_lanzar": accion_modal_lanzar, "/api/colab": accion_colab, "/api/termico": accion_termico, "/api/render": accion_render, "/api/abrir_fuera": accion_abrir_fuera, "/api/cancelar": accion_cancelar, "/api/equilibrio": accion_equilibrio,
         "/api/reaccion_guardar": accion_reaccion_guardar, "/api/reaccion_borrar": accion_reaccion_borrar}
@@ -1055,6 +1066,8 @@ class Manejador(http.server.BaseHTTPRequestHandler):
                     return self._enviar(404, "{}")
                 return self._archivo(ruta)
             ruta = u.path.lstrip("/") or "index.html"
+            if ruta == "index.html":
+                return self._enviar(200, _pagina(), "text/html; charset=utf-8")
             f = (WEB / ruta).resolve()
             if WEB.resolve() not in f.parents and f != WEB.resolve() / "index.html" or not f.is_file():
                 return self._enviar(404, "no encontrado", "text/plain")

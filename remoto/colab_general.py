@@ -18,7 +18,9 @@ import zipfile
 
 AQUI = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
+sys.path.insert(1, str(AQUI.parent))
 import paquete as P  # noqa: E402
+from programa.idioma import T, TM  # noqa: E402
 
 VERSION_JAX = "0.12.1"
 LIMITE_MB = 15                    # Colab no acepta cuadernos de más de unos 20 MB
@@ -94,7 +96,21 @@ print(round(os.path.getsize(nombre) / 1e6, 1), "MB"); files.download(nombre)
 """
 
 
+# lo que lee una persona dentro del código del cuaderno; en inglés se cambia por su traducción
+FRASES = ["Drive y paquete (el código y la malla vienen dentro de este cuaderno)", "se detiene solo antes de que Colab corte", "Se sigue desde lo guardado en Drive",
+          "JAX en la GPU. Colab trae su propio plugin CUDA; dos versiones a la vez hacen fallar a JAX, así que se quitan todos y se pone uno.",
+          "SIN GPU: cambia el tipo de entorno", "La corrida. Cada cuadro se copia a Drive.", "Drive falla a ratos: se copia solo lo nuevo y, si falla, se reintenta en el siguiente cuadro",
+          "Drive no respondió, se reintenta:", "las horas cuentan por sesión", "FIN:", "Descargar los resultados (también quedan en Drive)", "Datos del proyecto (no hace falta mirar aquí)"]
+
+
+def _idioma(txt):
+    for f in FRASES:
+        txt = txt.replace(f, T(f))
+    return txt
+
+
 def celda(tipo, txt):
+    txt = _idioma(txt)
     c = dict(cell_type=tipo, metadata={}, source=txt.splitlines(True))
     return dict(c, execution_count=None, outputs=[]) if tipo == "code" else c
 
@@ -118,11 +134,11 @@ def armar(carpeta, o):
         cont.update(pathlib.Path(local).read_bytes())
     corrida = f"{nombre}_{cont.hexdigest()[:8]}"
     M = json.loads((carpeta / f"{caso['malla']}.json").read_text())
-    resumen = f"{caso['n']} · {M['fluido']:,} celdas de gas · h {M['h']} mm · {o.get('t_fin_ms', 1.0)} ms · O/F {o.get('of', '')} · float{o.get('precision', 64) if dim != '2d' else 64}"
+    resumen = f"{TM(caso['n'])} · {TM('{:,} celdas de gas'.format(M['fluido']))} · h {M['h']} mm · {o.get('t_fin_ms', 1.0)} ms · O/F {o.get('of', '')} · float{o.get('precision', 64) if dim != '2d' else 64}"
     pq = base64.b64encode(datos).decode()
     nb = dict(nbformat=4, nbformat_minor=0, metadata=dict(accelerator="GPU", colab=dict(gpuType="T4", provenance=[]), kernelspec=dict(name="python3", display_name="Python 3"), language_info=dict(name="python")),
-              cells=[celda("markdown", INTRO.format(nombre=nombre, resumen=resumen)),
-                     celda("code", "#@title 0) Datos del proyecto (no hace falta mirar aquí)\nPAQUETE = \"" + pq + "\"\n"),
+              cells=[celda("markdown", T(INTRO).format(nombre=nombre, resumen=resumen)),
+                     dict(celda("code", "#@title 0) Datos del proyecto (no hace falta mirar aquí)\n"), source=[_idioma("#@title 0) Datos del proyecto (no hace falta mirar aquí)\n"), "PAQUETE = \"" + pq + "\"\n"]),
                      celda("code", C_DRIVE.format(corrida=corrida, opciones=json.dumps(o))), celda("code", C_JAX.format(jax=VERSION_JAX)),
                      celda("code", C_CORRER), celda("code", C_BAJAR.format(salida=caso["sal"]))])
     nb["cells"][1]["metadata"] = dict(cellView="form")

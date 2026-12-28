@@ -39,6 +39,7 @@ for d in (RAIZ, AQUI, RAIZ / "combustion", RAIZ / "geometria"):
 import numpy as np  # noqa: E402
 
 import entradas as E  # noqa: E402
+from programa.idioma import T as tr, TM as tr_msg  # noqa: E402
 from programa.trabajos import progreso  # noqa: E402
 
 PSI = 6894.757293168
@@ -425,11 +426,11 @@ def main():
                 d[f"m{q}"] = m
             return d
         ton = J["info"]["opciones"]["t_encendido"]
-        reloj = lambda i: (f"t = {tv[i]:5.2f} s", "encendido" if tv[i] <= ton else "apagado")
+        reloj = lambda i: (f"t = {tv[i]:5.2f} s", tr("encendido") if tv[i] <= ton else tr("apagado"))
         titulo, cmap, rango, nota, nombre = "Temperatura del metal [K]", "inferno", (lo_, hi_), "", "pared_T"
         colores = TV._lut()[::8] / 255.0
         cmap = matplotlib.colors.ListedColormap(TV._lut() / 255.0)
-        info_txt = " · ".join(sorted({c["material_n"] for c in J["info"]["cuerpos"]}))
+        info_txt = " · ".join(sorted({tr_msg(c["material_n"]) for c in J["info"]["cuerpos"]}))
         extra, vis = {}, []
         idx = inv.reshape(-1, 3)
     else:
@@ -445,9 +446,9 @@ def main():
         titulo, cmap = CAMPOS[a.campo]
         rango = G.rango
         colores = matplotlib.colormaps[cmap](np.linspace(0, 1, 65))[:, :3]
-        nota = QUIETO[a.campo] if any(p.any() for p in G.plk) else ""
+        nota = tr(QUIETO[a.campo]) if any(p.any() for p in G.plk) else ""
         nombre = f"{a.que}_{a.campo}"
-        info_txt = f"{G.J['info'].get('reaccion_n', '')} · " + (f"cuña de {G.J['info']['angulo']:g}°" if dim == "cuna" else f"CFD {dim}D") + (f" · corte plano a {plano['theta']:g}°" if plano else "")
+        info_txt = f"{tr_msg(G.J['info'].get('reaccion_n', ''))} · " + (tr("cuña de {0}°", f"{G.J['info']['angulo']:g}") if dim == "cuna" else f"CFD {dim}D") + (tr(" · corte plano a {0}°", f"{plano['theta']:g}") if plano else "")
         extra = dict(gas_caja=G.caja)
         ult_ = G.cuadro(G.n - 1)
         vis = [np.where(np.isfinite(ult_[0]), ult_[0], ult_[1]), G.caja]
@@ -483,7 +484,7 @@ def main():
     ttf = pathlib.Path(matplotlib.__file__).parent / "mpl-data/fonts/ttf"
     k = H / 1080
     f1, f2 = ImageFont.truetype(str(ttf / "DejaVuSansMono-Bold.ttf"), int(36 * k)), ImageFont.truetype(str(ttf / "DejaVuSans.ttf"), int(21 * k))
-    b = barra(titulo, cmap, rango, nota, 900)
+    b = barra(tr(titulo), cmap, rango, nota, 900)
     b = b.resize((int(b.width * max(k, 0.62)), int(b.height * max(k, 0.62))), Image.LANCZOS)
     crudo = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(a.fps), "-i", "-"]
     ff = subprocess.Popen(crudo + ["-map", "0", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "19", "-movflags", "+faststart", str(tmp / "v.mp4"),

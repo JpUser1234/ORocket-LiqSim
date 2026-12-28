@@ -27,6 +27,7 @@ import arbol as A  # noqa: E402
 import entradas as E  # noqa: E402
 from programa import cortes as CO, garganta as GA  # noqa: E402
 from programa.mallador import asignacion, contornos, huella_gas  # noqa: E402
+from programa.idioma import T as tr  # noqa: E402
 from programa.trabajos import progreso  # noqa: E402
 
 LIMITE = 40e6                  # celdas de gas: más no caben ni en la GPU más grande que se usa
@@ -522,12 +523,12 @@ def vista(carpeta, nivel, ijk, lo, H0, eje, info):
         for sp in a.spines.values():
             sp.set_color("#1d2a35")
     nom = "xyz"
-    corte(axs[0], o2, cm[o2], r, o1, (ini[r], fin[r]), (ini[o1], fin[o1]), f"corte {nom[o2]} = {lo[o2] + cm[o2]:.1f} mm")
+    corte(axs[0], o2, cm[o2], r, o1, (ini[r], fin[r]), (ini[o1], fin[o1]), tr("corte {0} = {1} mm", nom[o2], f"{lo[o2] + cm[o2]:.1f}"))
     a = (fin[o1] - ini[o1]) * 0.5
     z = (max(ini[r], fino[r] - 1.1 * a), min(fin[r], fino[r] + 1.1 * a))
-    corte(axs[1], o2, cm[o2], r, o1, z, (max(ini[o1], cm[o1] - 0.45 * a), min(fin[o1], cm[o1] + 0.45 * a)), f"lo más fino, corte {nom[o2]} = {lo[o2] + cm[o2]:.1f} mm")
-    corte(axs[2], r, fino[r], o1, o2, (cm[o1] - 1.2 * a, cm[o1] + 1.2 * a), (max(ini[o2], cm[o2] - 0.5 * a), min(fin[o2], cm[o2] + 0.5 * a)), f"corte {nom[r]} = {lo[r] + fino[r]:.1f} mm")
-    fig.suptitle(f"malla 3D adaptativa · {info['fluido'] / 1e6:.2f} M celdas de {H0 / 2 ** L:g} a {H0 / 2 ** int(nivel.min()):g} mm · V = {info['volumen'] / 1000:.1f} cm³",
+    corte(axs[1], o2, cm[o2], r, o1, z, (max(ini[o1], cm[o1] - 0.45 * a), min(fin[o1], cm[o1] + 0.45 * a)), tr("lo más fino, corte {0} = {1} mm", nom[o2], f"{lo[o2] + cm[o2]:.1f}"))
+    corte(axs[2], r, fino[r], o1, o2, (cm[o1] - 1.2 * a, cm[o1] + 1.2 * a), (max(ini[o2], cm[o2] - 0.5 * a), min(fin[o2], cm[o2] + 0.5 * a)), tr("corte {0} = {1} mm", nom[r], f"{lo[r] + fino[r]:.1f}"))
+    fig.suptitle(tr("malla 3D adaptativa · {0} M celdas de {1} a {2} mm · V = {3} cm³", f"{info['fluido'] / 1e6:.2f}", f"{H0 / 2 ** L:g}", f"{H0 / 2 ** int(nivel.min()):g}", f"{info['volumen'] / 1000:.1f}"),
                  color="#bfeefa", fontsize=10, family="monospace")
     fig.tight_layout()
     fig.savefig(carpeta / "malla_3d.png", facecolor=fig.get_facecolor())

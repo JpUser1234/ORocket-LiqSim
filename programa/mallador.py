@@ -45,6 +45,7 @@ from scipy import ndimage
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ))
 from programa import garganta as GA  # noqa: E402
+from programa.idioma import T as tr  # noqa: E402
 from programa.trabajos import progreso  # noqa: E402
 
 COL_PARED = "#e6f1f8"
@@ -378,7 +379,7 @@ def _vista_2d(carpeta, fl, bx, br, lista, s0, h, info, r0=0.0):
                                              linestyles="dashed" if c["t"] == "eje" else "solid"))
     ax.set_xlim(s0, s0 + nx * h); ax.set_ylim(r0 - 0.5 * h, r0 + nr * h)
     ax.set_aspect("equal"); ax.axis("off")
-    ax.text(0.0, -0.04, f"malla 2D · h {h} mm · {info['fluido']:,} celdas de gas · " + (f"corte plano θ {info['corte']['theta']:g}° · V = L Σ h² = {info['volumen'] / 1000:.1f} cm³ con L {info['prof']:.1f} mm"
+    ax.text(0.0, -0.04, tr("malla 2D · h {0} mm · {1} celdas de gas · ", h, f"{info['fluido']:,}") + (tr("corte plano θ {0}° · V = L Σ h² = {1} cm³ con L {2} mm", f"{info['corte']['theta']:g}", f"{info['volumen'] / 1000:.1f}", f"{info['prof']:.1f}")
             if info.get("corte") else f"V = 2π Σ r h² = {info['volumen'] / 1000:.1f} cm³"),
             transform=ax.transAxes, color="#8ea3b3", fontsize=9, family="monospace", va="top")
     fig.savefig(carpeta / "malla_2d.png", facecolor=fig.get_facecolor())
@@ -730,9 +731,9 @@ def _vista_cuna(carpeta, num, caras, lista, C, info):
     ac = np.cumsum((num >= 0).sum((1, 2)))
     fig, axs = plt.subplots(1, 4, figsize=(15, 4.4), dpi=100, gridspec_kw=dict(width_ratios=[1.4, 1.4, 1, 1]))
     fig.patch.set_facecolor("#05080d")
-    for ax, th, t in ((axs[0], C["th_ref"], "centro"), (axs[1], C["th_ref"] + C["ang"] / 2, "borde")):
+    for ax, th, t in ((axs[0], C["th_ref"], "a lo largo, por el centro (θ {0}°)"), (axs[1], C["th_ref"] + C["ang"] / 2, "a lo largo, por el borde (θ {0}°)")):
         ax.imshow(np.transpose(col[celda(S, Y * np.cos(th), Y * np.sin(th))], (1, 0, 2)), origin="lower", interpolation="nearest", extent=[C["s0"], s1, -R_, R_])
-        ax.set_title(f"a lo largo, por el {t} (θ {math.degrees(th) % 360:.0f}°)", color="#8ea3b3", fontsize=9, family="monospace")
+        ax.set_title(tr(t, f"{math.degrees(th) % 360:.0f}"), color="#8ea3b3", fontsize=9, family="monospace")
     y = np.arange(-R_ + h / 2, R_, h / 2)
     Y, Z = np.meshgrid(y, y, indexing="ij")
     con = np.unique(caras[np.isin(caras[:, 4], [g for g, c in enumerate(lista, 1) if c["t"] in ("in_m", "in_p")]), 0])
@@ -741,12 +742,12 @@ def _vista_cuna(carpeta, num, caras, lista, C, info):
         ax.imshow(np.transpose(col[celda(np.full(Y.shape, s), Y, Z)], (1, 0, 2)), origin="lower", interpolation="nearest", extent=[-R_, R_, -R_, R_])
         for th in (C["th0"], C["th0"] + C["ang"]):
             ax.plot([0, R_ * np.cos(th)], [0, R_ * np.sin(th)], color="#4de1ff", lw=1)
-        ax.set_title(f"transversal en s = {s:.1f} mm", color="#8ea3b3", fontsize=9, family="monospace")
+        ax.set_title(tr("transversal en s = {0} mm", f"{s:.1f}"), color="#8ea3b3", fontsize=9, family="monospace")
     for ax in axs:
         ax.set_facecolor("#05080d"); ax.tick_params(colors="#3d5566", labelsize=7)
         for q in ax.spines.values():
             q.set_color("#1d2a35")
-    fig.suptitle(f"cuña de {info['angulo']:g}° ({info['k']} por vuelta) · h {h} mm · {info['fluido']:,} celdas de gas · V = {info['volumen'] / 1000:.1f} cm³ por vuelta",
+    fig.suptitle(tr("cuña de {0}° ({1} por vuelta) · h {2} mm · {3} celdas de gas · V = {4} cm³ por vuelta", f"{info['angulo']:g}", info["k"], h, f"{info['fluido']:,}", f"{info['volumen'] / 1000:.1f}"),
                  color="#bfeefa", fontsize=10, family="monospace")
     fig.savefig(carpeta / "malla_cuna.png", facecolor=fig.get_facecolor())
     plt.close(fig)
@@ -779,11 +780,11 @@ def _vista_3d(carpeta, fl, caras, lista, lo, h, info):
             img[ijk[o[0]], ijk[o[1]]] = cols[tg - 1]
         a.imshow(np.transpose(img, (1, 0, 2)), origin="lower", interpolation="nearest",
                  extent=[lo[o[0]], lo[o[0]] + n[o[0]] * h, lo[o[1]], lo[o[1]] + n[o[1]] * h])
-        a.set_title(f"corte {nombres[d]} = {lo[d] + (cm[d] + 0.5) * h:.1f} mm", color="#8ea3b3", fontsize=9, family="monospace")
+        a.set_title(tr("corte {0} = {1} mm", nombres[d], f"{lo[d] + (cm[d] + 0.5) * h:.1f}"), color="#8ea3b3", fontsize=9, family="monospace")
         a.set_facecolor("#05080d"); a.tick_params(colors="#3d5566", labelsize=7)
         for s in a.spines.values():
             s.set_color("#1d2a35")
-    fig.suptitle(f"malla 3D cartesiana · h {h} mm · {info['fluido'] / 1e6:.2f} M celdas de gas · V = {info['volumen'] / 1000:.1f} cm³",
+    fig.suptitle(tr("malla 3D cartesiana · h {0} mm · {1} M celdas de gas · V = {2} cm³", h, f"{info['fluido'] / 1e6:.2f}", f"{info['volumen'] / 1000:.1f}"),
                  color="#bfeefa", fontsize=10, family="monospace")
     fig.savefig(carpeta / "malla_3d.png", facecolor=fig.get_facecolor())
     plt.close(fig)

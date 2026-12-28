@@ -1,55 +1,58 @@
 # ORocket-LiqSim
 
-**Importa el STEP de un motor cohete de propelente líquido, di por dónde entra y sale el gas, y simula la combustión, el empuje y el calor en la pared.** Todo desde una ventana, en tu computadora o en una GPU alquilada.
+**English** · [Español](README.es.md)
 
-![Número de Mach en un motor cohete simulado en 3D](documentos/img/mach.gif)
+**Import the STEP file of a liquid-propellant rocket engine, tell it where the gas enters and leaves, and simulate the combustion, the thrust and the heat going into the wall.** All from one window, on your own computer or on a rented GPU.
 
-*Mach del gas en el motor Mojave Sphinx, con E85 y N₂O: vuelta completa en 3D, 2.19 millones de celdas y 2 ms simulados en 17 minutos de GPU. Flujo calculado y renderizado con el código de este repositorio.*
+![Mach number in a rocket engine simulated in 3D](documentos/img/mach.gif)
 
-## Qué hace
+*Gas Mach number in the Mojave Sphinx engine burning E85 and N₂O: a full 360° 3D run with 2.19 million cells, 2 ms simulated in 17 minutes of GPU time. The flow was solved and rendered with the code in this repository.*
 
-- **Importa cualquier `.step`**, en una pieza o en varias. No adivina qué es cada cara: tú lo eliges haciendo clic en el modelo.
-- **Saca el volumen de gas solo.** Tapas las aberturas, señalas un punto de la cavidad y el programa separa el gas del metal; si queda una fuga, te lo dice.
-- **Malla en 2D, en cuña o en 3D adaptativa**: celdas finas en los orificios y la garganta, gruesas donde sobra espacio.
-- **Resuelve flujo compresible con combustión**, con propelentes en gas o en gotas que se evaporan, giro, mezcla turbulenta, y pared con calor y rozamiento.
-- **Calcula la química**: equilibrio, temperatura de cámara, c\* e Isp para E85, etanol, Jet-A, LH₂ y las mezclas que tú armes.
-- **Calienta la pared**: temperatura del metal en el tiempo, radiación del gas, fusión y canales de refrigeración con líquido.
-- **Hace videos** en 3D del gas y de la pared.
-- **Corre donde quieras**: en tu CPU, en Google Colab o en una GPU de Modal con un tope de gasto que pones tú.
+## What it does
 
-## Cómo se ve
+- **Imports any `.step` file**, as a single part or an assembly. It never guesses what a face is: you choose by clicking on the model.
+- **Extracts the gas volume for you.** Cap the openings, pick a point on the cavity, and it separates the gas from the metal. If there is a leak left, it tells you.
+- **Meshes in 2D, as a periodic wedge, or in adaptive 3D**: fine cells in the orifices and the throat, coarse ones where there is room to spare.
+- **Solves compressible flow with combustion**, with propellants injected as gas or as evaporating droplets, swirl, turbulent mixing, and walls with heat transfer and friction.
+- **Computes the chemistry**: equilibrium composition, chamber temperature, c\* and Isp for E85, ethanol, Jet-A, LH₂ and any mixture you define.
+- **Heats the wall**: metal temperature over time, gas radiation, melting, and liquid-cooled channels.
+- **Renders 3D videos** of the gas and the wall.
+- **Runs wherever you like**: on your CPU, on Google Colab, or on a Modal GPU with a spending cap you set.
+- **Speaks English and Spanish.** Switch with **ES | EN** in the top bar.
 
-![Temperatura del gas en el mismo motor](documentos/img/temperatura.gif)
+## What it looks like
 
-*La temperatura en la misma simulación. Adentro el flujo es axisimétrico; el chorro no, y eso solo se ve en 3D.*
+![Gas temperature in the same engine](documentos/img/temperatura.gif)
 
-### El inyector también se simula
+*Temperature in the same simulation. Inside the engine the flow is axisymmetric; the plume is not, and only a 3D run shows it.*
 
-![Chorro del inyector del Mojave Sphinx entrando a la cámara](documentos/img/inyector.gif)
+### The injector is simulated too
 
-*Arranque del mismo motor con su inyector: los propelentes entran como vapor a 300 psi por los puertos del STEP, pasan por los orificios y salen a Mach ~3 hacia la cámara, que empieza llena de aire. 1.66 millones de celdas y 3 ms simulados en 7 minutos de GPU (0.28 USD). Es solo el arranque: a los 3 ms la cámara apenas empieza a tomar presión.*
+![Jet from the Mojave Sphinx injector entering the chamber](documentos/img/inyector.gif)
 
-### El programa
+*Startup of the same engine with its injector: the propellants enter as vapor at 300 psi through the ports in the STEP file, pass through the orifices and reach Mach ~3 as they enter a chamber that starts full of air. 1.66 million cells, 3 ms simulated in 7 minutes of GPU time (0.28 USD). This is only the startup: at 3 ms the chamber has barely begun to build pressure.*
 
-![Contornos](documentos/img/contornos.png)
+### The program
 
-*Contornos: cada tapa es una entrada, una salida o una pared, y tú decides cuál.*
+![Boundaries](documentos/img/contornos.png)
 
-![Resultados](documentos/img/resultados.png)
+*Boundaries: each cap is an inlet, an outlet or a wall, and you decide which.*
 
-*Resultados: temperatura, presión, Mach y productos en cada instante, en cortes a lo largo y a través.*
+![Results](documentos/img/resultados.png)
 
-![Pared del motor con refrigeración](documentos/img/termico.png)
+*Results: temperature, pressure, Mach number and combustion products at every saved instant, in lengthwise and cross-section slices.*
 
-*Temperatura de la pared de un motor de prueba con camisa de etanol, 4 s encendido. Los «?» explican cada campo.*
+![Engine wall with cooling](documentos/img/termico.png)
 
-![Ventana de reacción](documentos/img/reaccion.png)
+*Wall temperature of a test engine with an ethanol cooling jacket after a 4 s burn. The “?” bubbles explain each field.*
 
-*Propelentes, O/F y energía, con el equilibrio químico recalculado al momento.*
+![Reaction window](documentos/img/reaccion.png)
 
-## Instalación
+*Propellants, O/F ratio and energy, with the chemical equilibrium recomputed on the spot.*
 
-Desarrollado y probado en Linux con Python 3.14. En Windows y macOS no se ha probado.
+## Installation
+
+Developed and tested on Linux with Python 3.14. It has not been tested on Windows or macOS.
 
 ```bash
 git clone https://github.com/JpUser1234/ORocket-LiqSim.git
@@ -59,79 +62,80 @@ python3 -m venv .venv
 ./programa/iniciar.sh
 ```
 
-- `./programa/iniciar.sh --menu` lo añade al menú de aplicaciones como «Motor CFD». Con `--navegador` se abre en el navegador en vez de en su ventana.
-- Los videos necesitan [ParaView](https://www.paraview.org) (`pvbatch`) y `ffmpeg` instalados en el sistema.
-- Para usar Modal: `.venv/bin/pip install modal` y `.venv/bin/python -m modal setup`.
+- `./programa/iniciar.sh --menu` adds it to your applications menu as “Engine CFD”. With `--navegador` it opens in your browser instead of its own window.
+- It starts in your system's language: Spanish if that is what you use, English otherwise.
+- Videos need [ParaView](https://www.paraview.org) (`pvbatch`) and `ffmpeg` installed on the system.
+- To use Modal: `.venv/bin/pip install modal`, then `.venv/bin/python -m modal setup`.
 
-## Primeros pasos
+## Getting started
 
-1. **Importar.** Arrastra tu `.step` a la ventana, o pulsa **Motor de prueba**.
-2. **Volumen de gas.** Elige una cara de dentro del motor y crea una tapa en cada abertura, hasta que diga **CERRADO**.
-3. **Contornos.** Di qué es cada tapa y pon su caudal o su presión.
-4. **Modo y malla.** Empieza con **Mallar 2D**: tarda segundos y enseña si todo está bien puesto.
-5. **Corrida 2D → Ejecutar.** Los campos y las gráficas se actualizan mientras corre.
-6. Cuando convenza, repite en 3D, calcula la **Pared del motor** y haz el **Video**.
+1. **Import.** Drop your `.step` file onto the window, or press **Test engine**.
+2. **Gas volume.** Pick a face inside the engine and create a cap on each opening until it says **CLOSED**.
+3. **Boundaries.** Say what each cap is and set its mass flow or its pressure.
+4. **Mode & mesh.** Start with **Mesh 2D**: it takes seconds and shows whether everything is set up correctly.
+5. **2D run → Run.** The fields and plots update while it runs.
+6. Once you are happy with it, repeat in 3D, compute the **Engine wall** and make the **Video**.
 
-El manual completo está en [`programa/README.md`](programa/README.md).
+The full manual is in [`programa/README.md`](programa/README.md) (in Spanish).
 
-## Cuánto tarda y cuánto cuesta
+## How long it takes and what it costs
 
-| Corrida | Celdas | Dónde | Tiempo |
+| Run | Cells | Where | Time |
 |---|---|---|---|
-| 2D, h = 0.5 mm | 16 mil | laptop de 8 núcleos | ~3.5 min por ms simulado |
-| 3D uniforme, h = 1 mm | 300 mil | laptop de 8 núcleos | ~40 min por ms simulado |
-| 3D de vuelta completa, 2 ms (la de arriba) | 2.19 millones | Modal, A100 | 17 min |
-| 3D uniforme con el inyector del Mojave Sphinx, 3 ms | 1.66 millones | Modal, A100 | 7 min, 0.28 USD |
-| 3D adaptativa, 5 ms | 1.02 millones | Modal, A100 | 41 min, 1.66 USD |
-| 3D adaptativa con gotas, 7.4 ms | 490 mil | Modal, A100 | 50 min, 2.00 USD |
+| 2D, h = 0.5 mm | 16 thousand | 8-core laptop | ~3.5 min per simulated ms |
+| Uniform 3D, h = 1 mm | 300 thousand | 8-core laptop | ~40 min per simulated ms |
+| Full 360° 3D, 2 ms (the one above) | 2.19 million | Modal, A100 | 17 min |
+| Uniform 3D with the Mojave Sphinx injector, 3 ms | 1.66 million | Modal, A100 | 7 min, 0.28 USD |
+| Adaptive 3D, 5 ms | 1.02 million | Modal, A100 | 41 min, 1.66 USD |
+| Adaptive 3D with droplets, 7.4 ms | 490 thousand | Modal, A100 | 50 min, 2.00 USD |
 
-## Qué tan confiable es
+## How far you can trust it
 
-Los solvers traen pruebas que se corren con un comando. Algunas:
+The solvers ship with tests you can run with a single command. Some of them:
 
-| Comprobación | Resultado |
+| Check | Result |
 |---|---|
-| Tubo de choque de Sod contra la solución exacta (3D) | error medio 0.0043 |
-| Masa y energía en una caja cerrada | constantes a redondeo |
-| Cuña contra 3D completo, el mismo motor en una GPU | Pc a 1 %, empuje a 0.3 % |
-| Malla adaptativa contra uniforme | Pc a 0.6 % o menos y empuje a 3.6 %, 4 veces más rápido |
-| Calor y rozamiento en un cono contra la integral a mano | −0.4 % y −1.3 % con h = 0.25 mm |
-| Frente de fusión del metal contra la solución de Neumann | 0.7 % con h = 0.25 mm |
+| Sod shock tube against the exact solution (3D) | mean error 0.0043 |
+| Mass and energy in a closed box | constant to round-off |
+| Wedge against full 3D, same engine on a GPU | Pc within 1%, thrust within 0.3% |
+| Adaptive mesh against uniform | Pc within 0.6% and thrust within 3.6%, 4 times faster |
+| Heat transfer and friction on a cone against the integral by hand | −0.4% and −1.3% with h = 0.25 mm |
+| Metal melting front against the Neumann solution | 0.7% with h = 0.25 mm |
 
-**Lo que no hace, o no está comprobado:**
+**What it does not do, or has not been verified:**
 
-- **No se ha comparado con un encendido real.** Falta una medida de presión de cámara o de empuje.
-- La capa límite no se resuelve: el calor y el rozamiento en la pared son correlaciones (Bartz y Colburn), con ±30 % de margen.
-- El tamaño de gota es una estimación si no pones una medida, y el encendido es ideal: no dice si el motor prende.
-- Con líquidos, la cuña y el 3D difieren un 6 % en una prueba, sin explicar todavía.
-- Colab solo se ha probado simulado; Modal, con corridas reales.
-- En los canales avisa de que el líquido puede hervir, pero no calcula la crisis de ebullición.
+- **It has not been compared with a real hot fire.** A chamber-pressure or thrust measurement is still missing.
+- The boundary layer is not resolved: wall heat flux and friction come from correlations (Bartz and Colburn), with a margin of ±30%.
+- Droplet size is an estimate unless you enter a measured value, and ignition is ideal: it cannot tell you whether the engine will light.
+- With liquid propellants, the wedge and the full 3D run differ by 6% in one test, for reasons not yet understood.
+- Colab has only been tested in a simulated session; Modal has been tested with real runs.
+- For cooling channels it warns that the liquid may boil, but it does not compute the critical heat flux.
 
-Sirve para comparar diseños y entender el flujo. **No lo uses como única base para decidir si un motor es seguro.**
+It is useful for comparing designs and understanding the flow. **Do not use it as the only basis for deciding whether an engine is safe.**
 
-## Cómo está organizado
+## How it is organized
 
-| Carpeta | Qué hay |
+| Folder | What is in it |
 |---|---|
-| `programa/` | la ventana, el servidor local, la lectura del STEP y los malladores |
-| `combustion/` | química y solvers del flujo (2D, cuña, 3D, malla adaptativa, gotas), en [JAX](https://github.com/jax-ml/jax) |
-| `sim/` | temperatura de la pared, refrigeración, radiación y videos |
-| `remoto/`, `colab/` | correr en Modal y en Google Colab |
-| `geometria/` | análisis del CAD |
-| `cad/demo/` | motores de prueba |
-| `entradas.py` | propelentes, materiales y valores por defecto, en un solo archivo |
+| `programa/` | the window, the local server, the STEP reader and the meshers |
+| `combustion/` | chemistry and flow solvers (2D, wedge, 3D, adaptive mesh, droplets), written in [JAX](https://github.com/jax-ml/jax) |
+| `sim/` | wall temperature, cooling, radiation and videos |
+| `remoto/`, `colab/` | running on Modal and Google Colab |
+| `geometria/` | CAD analysis |
+| `cad/demo/` | test engines |
+| `entradas.py` | propellants, materials and default values, all in one file |
 
-Documentos:
+The interface is fully translated; the code comments and the detailed documents below are in Spanish:
 
-- [`programa/README.md`](programa/README.md): manual del programa y lo que falta por hacer.
-- [`programa/ECUACIONES.md`](programa/ECUACIONES.md): de dónde sale cada ecuación.
-- [`combustion/README.md`](combustion/README.md): la física y el método numérico.
-- [`combustion/CONFIGURACION_Y_LECCIONES.md`](combustion/CONFIGURACION_Y_LECCIONES.md): configuración, comprobaciones y errores cometidos.
-- [`NOTAS_TECNICAS.md`](NOTAS_TECNICAS.md): el estudio con el que empezó todo, la pared del Mojave Sphinx a 2200 K, con sus datos y supuestos.
+- [`programa/README.md`](programa/README.md): the program's manual and what is left to do.
+- [`programa/ECUACIONES.md`](programa/ECUACIONES.md): where each equation comes from.
+- [`combustion/README.md`](combustion/README.md): the physics and the numerical method.
+- [`combustion/CONFIGURACION_Y_LECCIONES.md`](combustion/CONFIGURACION_Y_LECCIONES.md): setup, checks and mistakes made along the way.
+- [`NOTAS_TECNICAS.md`](NOTAS_TECNICAS.md): the study that started it all, the wall of the Mojave Sphinx at 2200 K, with its data and assumptions.
 
-## Créditos y licencia
+## Credits and license
 
-- El motor de prueba y los datos de operación de referencia vienen del **Mojave Sphinx** y de **HalfCatSim**, de [Half Cat Rocketry](https://www.halfcatrocketry.com), publicados bajo la GPL v3.
-- Usa [gmsh](https://gmsh.info), [JAX](https://github.com/jax-ml/jax), [ParaView](https://www.paraview.org), [three.js](https://threejs.org), [Preact](https://preactjs.com) y [Qt para Python](https://doc.qt.io/qtforpython). Las licencias de lo que va incluido están en `programa/web/vendor/licencias/`.
+- The test engine and the reference operating data come from **Mojave Sphinx** and **HalfCatSim**, by [Half Cat Rocketry](https://www.halfcatrocketry.com), published under the GPL v3.
+- Built with [gmsh](https://gmsh.info), [JAX](https://github.com/jax-ml/jax), [ParaView](https://www.paraview.org), [three.js](https://threejs.org), [Preact](https://preactjs.com) and [Qt for Python](https://doc.qt.io/qtforpython). The licenses of everything bundled are in `programa/web/vendor/licencias/`.
 
-Este proyecto se publica bajo la [GPL versión 3 o posterior](LICENSE).
+This project is released under the [GPL, version 3 or later](LICENSE).

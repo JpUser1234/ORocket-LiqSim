@@ -40,6 +40,10 @@ input:disabled,select:disabled{opacity:.5}
 .marca h1{margin:0;font-size:16px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;white-space:nowrap}
 .marca small{display:block;font:11px var(--mono);color:var(--txt4);letter-spacing:.06em}
 .top .esp{flex:1}
+.idioma{display:flex;flex:none;border:1px solid var(--borde2)}
+.idioma button{border:0;background:none;color:var(--txt3);font:500 11px var(--mono);letter-spacing:.08em;padding:6px 8px;cursor:pointer}
+.idioma button:hover{color:var(--txt)}
+.idioma button.on{background:rgba(77,225,255,.14);color:var(--cian);cursor:default}
 .stat{display:flex;flex-direction:column;gap:2px;font:11px var(--mono);color:var(--txt2)}
 .stat b{font:600 10px var(--hd);letter-spacing:.16em;color:var(--txt4);text-transform:uppercase}
 .izq{border-right:1px solid var(--borde);overflow:auto;padding:10px 0 20px}
@@ -88,11 +92,13 @@ input:disabled,select:disabled{opacity:.5}
 .seg button{flex:1;min-height:30px;padding:4px 8px;border:1px solid var(--borde2);background:transparent;color:#a9bccb;cursor:pointer;
   font:600 10px var(--hd);letter-spacing:.1em;text-transform:uppercase}
 .seg button.on{background:var(--cian);color:#03141a;border-color:var(--cian)}
+.fila>.seg button{white-space:nowrap}
 .pasos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
 .pasos button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:8px 8px;border:1px solid var(--borde);background:transparent;
   color:#a9bccb;cursor:pointer;text-align:left}
 .pasos button{min-width:0}
 .pasos button b{font:600 10.5px var(--hd);letter-spacing:.03em;text-transform:uppercase}
+html[lang=en] .pasos button b{font-size:10px;letter-spacing:0}
 .pasos button span{font:10px var(--mono);color:var(--txt4)}
 .pasos button.on{border-color:var(--cian);background:rgba(77,225,255,.1);color:var(--txt)}
 .pasos button .ok{color:var(--ok)}.pasos button .no{color:var(--aviso)}

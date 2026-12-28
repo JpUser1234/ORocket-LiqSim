@@ -9,7 +9,7 @@ mandar a Modal o a Colab.
 ```bash
 cd "Motor  2200K"
 ./programa/iniciar.sh                 # abre la ventana
-./programa/iniciar.sh --menu          # una vez: añade "Motor CFD" al menú de aplicaciones
+./programa/iniciar.sh --menu          # una vez: añade "Motor CFD" ("Engine CFD" en inglés) al menú de aplicaciones
 ./programa/iniciar.sh --navegador     # en el navegador (http://127.0.0.1:8765)
 ./programa/iniciar.sh --servidor      # solo el servidor
 ./programa/iniciar.sh --puerto 8800   # otro puerto
@@ -29,6 +29,11 @@ motor web de Qt. Por eso la misma interfaz sirve en la ventana y en el navegador
 
 **Ayuda.** Los «?» junto a cada rótulo dicen qué poner en cada campo: salen al pasar el ratón, con clic o con el tabulador, y Esc los cierra. De dónde sale
 cada ecuación está en [`ECUACIONES.md`](ECUACIONES.md).
+
+**Idioma.** **ES | EN**, arriba a la derecha, cambia toda la interfaz: rótulos, ayudas, avisos, registros, y lo que se escribe en las figuras, los videos
+y el cuaderno de Colab de ahí en adelante. Se guarda en `preferencias.json`; sin elegir, usa el idioma del sistema (español, o inglés si es cualquier otro). Con
+`MOTOR_IDIOMA=en` delante de un comando se fuerza solo para esa vez. Los nombres que escribes tú no se traducen. Para cambiar o añadir textos, ver
+[Traducir la interfaz](#traducir-la-interfaz).
 
 **Borrar proyectos o liberar espacio.** El botón **Proyectos**, arriba, enseña cuánto pesa cada uno. Clic en su nombre
 para ver sus partes (corridas, mallas, videos, térmico…): "Borrar lo marcado" quita solo esas y deja la geometría y los contornos.
@@ -349,7 +354,9 @@ Para probar: `cad/demo/motor_refrigerado.step`, un motor con camisa de 1.5 mm y 
 | `modal.json`, `colab/` | la corrida de Modal en marcha y los cuadernos hechos |
 | `cfd3d/`, `cfdcuna/` | lo mismo para la Corrida 3D y la de cuña; los cuadros guardan solo los cortes, y `estado_final.npz` el campo 3D entero del último instante |
 | `vol_<canal>.npz/.json` | volumen de cada canal de refrigeración |
-| `*.log` | registro de cada trabajo |
+| `*.log` | registro de cada trabajo, siempre en español: se traduce al mostrarlo |
+
+En la carpeta del programa: `preferencias.json` (el idioma) y `reacciones_usuario.json` (tus reacciones). Ninguno se sube al repositorio.
 
 ## Piezas
 
@@ -381,12 +388,28 @@ Para probar: `cad/demo/motor_refrigerado.step`, un motor con camisa de 1.5 mm y 
 | `programa/web/termico.js`, `videos.js` | paneles del térmico y de los videos |
 | `programa/web/refri.js` | panel de los canales con líquido y sus resultados |
 | `programa/web/visor.js` | el visor 3D (sólido, gas, pluma, tapas, cortes) |
+| `programa/web/idioma.js`, `programa/idioma.py` | la traducción: en la interfaz, y en lo que Python escribe o dibuja por su cuenta |
+| `programa/web/idiomas/en.json` | los textos en inglés |
+| `programa/revisar_idioma.py` | dice qué textos faltan por traducir y cuáles sobran |
 | `programa/web/vendor/` | Preact + htm, three.js y las letras, copiados: la interfaz no usa internet |
+
+### Traducir la interfaz
+
+El texto en español del código es la clave, y `programa/web/idiomas/en.json` guarda su traducción. Lo variable se marca con `{0}`, `{1}`…: «Malla {0} · {1} celdas».
+
+1. En la interfaz, el texto dentro de html`…` se traduce solo. Una cadena suelta va dentro de `tx('…')`.
+2. En Python, los errores, avances y registros se escriben normal, en español: la interfaz los reconoce por su forma. Lo que no pasa por ella (figuras, videos, la
+   ventana de Qt) usa `T("…", valores)` de `programa/idioma.py`.
+3. Corre `python programa/revisar_idioma.py`: lista lo que falta y lo que sobra, y termina con error si falta algo.
+4. Con `?idioma=xx` al final de la dirección, en el navegador, lo traducido sale entre ⟦ ⟧ y lo que se escapó queda a la vista.
+
+Si falta una traducción, sale el español; no se rompe nada.
 
 ## Pendientes
 
 | Qué | Estado | Mientras tanto |
 |---|---|---|
+| **Manuales en inglés** | la interfaz y el README de la portada ya están; este manual, `ECUACIONES.md` y los de `combustion/` siguen en español | — |
 | **Primera corrida real en Colab** | probado solo simulado | Modal o local |
 | **Crisis de ebullición** en los canales | solo avisa de que la pared pasa la temperatura de ebullición | subir caudal o presión hasta que no salga el aviso |
 | **CFD del líquido refrigerante** | el líquido se calcula como una corriente media por sección | para repartos entre canales, un canal por corrida |

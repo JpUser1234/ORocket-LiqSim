@@ -28,6 +28,7 @@ import webbrowser
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ))
+from programa.idioma import T, TM, idioma  # noqa: E402
 REGISTRO = pathlib.Path(__file__).resolve().parent / "programa.log"
 
 
@@ -108,13 +109,13 @@ def main():
         try:
             from programa.ventana import abrir, preguntar
         except ImportError as e:
-            print(f"Sin ventana propia ({e}): se abre el navegador. Para tenerla: {sys.executable} -m pip install PySide6")
+            print(T("Sin ventana propia ({0}): se abre el navegador. Para tenerla: {1} -m pip install PySide6", e, sys.executable))
     if preguntar is None:
         def preguntar(titulo, texto, boton):
             if not sys.stdin or not sys.stdin.isatty():
                 print(f"{titulo}. {texto}", file=sys.stderr)
                 return False
-            return input(f"{titulo}. {texto}\n¿{boton}? [s/N] ").strip().lower().startswith("s")
+            return input(f"{titulo}. {texto}\n{boton}? [{'y' if idioma() == 'en' else 's'}/N] ").strip().lower().startswith(("s", "y"))
 
     from programa import servidor
     puerto, srv = a.puerto, None
@@ -127,29 +128,29 @@ def main():
                 raise
         q = quien_ocupa(puerto)
         if q["clase"] == "otro":
-            print(f"El puerto {puerto} lo usa otro programa: se prueba el {puerto + 1}", flush=True)
+            print(T("El puerto {0} lo usa otro programa: se prueba el {1}", puerto, puerto + 1), flush=True)
             puerto += 1
             if puerto > a.puerto + 20:
-                raise SystemExit("no hay un puerto libre cerca; prueba con --puerto")
+                raise SystemExit(T("no hay un puerto libre cerca; prueba con --puerto"))
         elif q["clase"] == "igual":
             # Dos servidores a la vez escribirían en los mismos proyectos: se usa el que ya está, y al cerrar no se toca.
             url = f"http://127.0.0.1:{puerto}/"
-            print(f"El programa ya estaba abierto: se usa ese servidor ({url})", flush=True)
+            print(T("El programa ya estaba abierto: se usa ese servidor ({0})", url), flush=True)
             if not a.servidor:
                 abrir(url) if abrir else webbrowser.open(url)
             return
         else:
-            texto = (f"Quedó abierta una versión anterior del programa (proceso {q['pid']}) y ocupa su lugar: con ella, esta ventana "
-                     "daría errores 404 o se quedaría cargando.\n\nTus proyectos están guardados en disco y no se pierden.")
+            texto = (T("Quedó abierta una versión anterior del programa (proceso {0}) y ocupa su lugar: con ella, esta ventana daría errores 404 o se quedaría cargando.", q["pid"])
+                     + "\n\n" + T("Tus proyectos están guardados en disco y no se pierden."))
             if q["trabajos"]:
-                texto += "\n\nAl cerrarla se cancela:\n· " + "\n· ".join(q["trabajos"])
-            if not preguntar("Hay una versión anterior abierta", texto, "Cerrarla y continuar"):
+                texto += "\n\n" + T("Al cerrarla se cancela:") + "\n· " + "\n· ".join(map(TM, q["trabajos"]))
+            if not preguntar(T("Hay una versión anterior abierta"), texto, T("Cerrarla y continuar")):
                 return
             if not cerrar_proceso(q["pid"]):
-                raise SystemExit(f"no se pudo cerrar el proceso {q['pid']}")
+                raise SystemExit(T("no se pudo cerrar el proceso {0}", q["pid"]))
 
     url = f"http://127.0.0.1:{puerto}/"
-    print(f"Motor CFD · {url}  (Ctrl+C para cerrar)", flush=True)
+    print(f"{T('Motor CFD')} · {url}  " + T("(Ctrl+C para cerrar)"), flush=True)
     try:
         if abrir:
             threading.Thread(target=srv.serve_forever, daemon=True).start()

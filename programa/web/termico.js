@@ -1,11 +1,11 @@
 // Térmico de la pared: panel de ajustes y pantalla de resultados (superficie 3D con temperatura, corte, curvas).
 // Todo se calcula en sim/termico_general.py; aquí solo se piden y se muestran los cuadros.
-import { html, useState, useEffect, useRef, api, fx, num, Campo, Sel, Ayuda, Seg, Prog, CASOS } from './util.js';
+import { html, tx, txm, idioma, useState, useEffect, useRef, api, fx, num, Campo, Sel, Ayuda, Seg, Prog, CASOS } from './util.js';
 import { Visor } from './visor.js';
 import { faltaCanal, ResultadoCanales } from './refri.js';
 
 const C = (K) => (K === null || K === undefined ? '—' : `${fx(K, 0)} K`);
-const RAD = [{ v: 'leckner', n: 'Bandas de H₂O y CO₂ (Leckner)' }, { v: 'gris', n: 'Gas gris (ε fija)' }, { v: 'ninguna', n: 'Sin radiación' }];
+const RAD = [{ v: 'leckner', n: tx('Bandas de H₂O y CO₂ (Leckner)') }, { v: 'gris', n: tx('Gas gris (ε fija)') }, { v: 'ninguna', n: tx('Sin radiación') }];
 
 export function ajustesTermico(st) {
   const V = st.cuerpos ? st.cuerpos.valores : {}, a = (st.proy.ajustes || {}).termico || {}, Z = st.resultado || {};
@@ -27,8 +27,8 @@ export function PanelTermico({ st, act }) {
   if (!st.modelo) return html`<p class="aviso">Primero importa un STEP.</p>`;
   return html`
   <section class="tarj act"><h3>Pared del motor</h3>
-    ${!G ? html`<p class="aviso">${Z.cfd && Z.cfd.info.plano ? 'La Corrida 2D es un corte plano y no sirve para el calor: corre el 2D axisimétrico, la cuña o el 3D.' : 'Falta una corrida del CFD: el calor sale del gas que toca la pared.'}</p>` : null}
-    <div class="campos"><${Sel} l="Gas de la" v=${a.cfd} opts=${['2d', 'cuna', '3d'].map((k) => { const q = Z[CASOS[k].sal]; return { v: k, n: CASOS[k].n + (!q ? ' (no hay)' : q.info.plano ? ' (corte plano: no sirve)' : ` · ${fx(q.info.t_ms, k === '2d' ? 2 : 3)} ms`) }; })} on=${(v) => set({ cfd: v })} />
+    ${!G ? html`<p class="aviso">${Z.cfd && Z.cfd.info.plano ? tx('La Corrida 2D es un corte plano y no sirve para el calor: corre el 2D axisimétrico, la cuña o el 3D.') : tx('Falta una corrida del CFD: el calor sale del gas que toca la pared.')}</p>` : null}
+    <div class="campos"><${Sel} l="Gas de la" v=${a.cfd} opts=${['2d', 'cuna', '3d'].map((k) => { const q = Z[CASOS[k].sal]; return { v: k, n: CASOS[k].n + (!q ? tx(' (no hay)') : q.info.plano ? tx(' (corte plano: no sirve)') : ` · ${fx(q.info.t_ms, k === '2d' ? 2 : 3)} ms`) }; })} on=${(v) => set({ cfd: v })} />
       <${Campo} l="Vóxel del metal (mm)" a="El lado de la celda del metal. Que quepan varias en la pared más delgada." v=${a.h} on=${(v) => set({ h: v })} />
       <${Campo} l="Encendido (s)" v=${a.t_encendido_s} on=${(v) => set({ t_encendido_s: v })} /><${Campo} l="Tiempo total (s)" v=${a.t_total_s} on=${(v) => set({ t_total_s: v })} />
       <${Campo} l="T inicial (K)" v=${a.T_ini} on=${(v) => set({ T_ini: v })} /><${Campo} l="h exterior (W/m²K)" v=${a.h_ext} on=${(v) => set({ h_ext: v })} />
@@ -37,13 +37,13 @@ export function PanelTermico({ st, act }) {
     <div class="fila">${tr ? html`<button class="tb peligro" onClick=${() => act.cancelar(tr.id)}>Cancelar</button>` : html`<button class="tb pri" disabled=${!B || !G} onClick=${() => act.lanzarTermico(a)}>Calcular ▸</button>`}</div>
     ${(st.proy.canales || []).filter((c) => c.on !== false).map((c) => { const f = faltaCanal(c, st); return f ? html`<p class="aviso">› «${c.n}»: ${f}. No se calculará hasta que esté completo, o apágalo en Refrigeración.</p>` : html`<p class="mono ok" style="margin:0;font-size:12px">✓ Refrigera «${c.n}»</p>`; })}
     ${(st.proy.canales || []).some((c) => c.on !== false) ? html`<label class="casilla"><input type="checkbox" checked=${!!a.sigue_apagado} onChange=${(e) => set({ sigue_apagado: e.target.checked })} /><span>El líquido sigue pasando después del apagado</span></label>` : null}
-    ${tr ? html`<div class="res" style="border-left-color:var(--cian)"><span class="mono" style="font-size:12px">${tr.progreso.msg || 'arrancando…'}</span><${Prog} f=${tr.progreso.frac ?? null} /></div>` : null}
+    ${tr ? html`<div class="res" style="border-left-color:var(--cian)"><span class="mono" style="font-size:12px">${tr.progreso.msg || tx('arrancando…')}</span><${Prog} f=${tr.progreso.frac ?? null} /></div>` : null}
     ${ult && ult.estado === 'error' ? html`<p class="error">✗ ${(ult.log || '').trim().split('\n').pop()}</p>` : null}${err ? html`<p class="error">✗ ${err}</p>` : null}
   </section>
   <section class="tarj"><h3>Material de cada cuerpo <${Ayuda}>«Límite» es la temperatura desde la que le queda poca resistencia; es orientativa. Para añadir un material: entradas.py → MATERIALES.<//></h3>
-    ${!B ? html`<p class="nota">${err ? 'No se pudo leer el STEP.' : 'Leyendo los cuerpos del STEP…'}</p>` : B.cuerpos.map((c, i) => {
+    ${!B ? html`<p class="nota">${err ? tx('No se pudo leer el STEP.') : tx('Leyendo los cuerpos del STEP…')}</p>` : B.cuerpos.map((c, i) => {
       const m = B.materiales.find((q) => q.k === matDe(i)) || B.materiales[0];
-      return html`<div class="cuerpo-mat"><${Sel} l=${`${c.n} · ${fx(c.vol_cad / 1000, 1)} cm³ · ${[0, 1, 2].map((d) => fx(c.caja[d + 3] - c.caja[d], 0)).join('×')} mm`} v=${m.k} opts=${B.materiales.map((q) => ({ v: q.k, n: q.n }))} on=${(v) => set({ materiales: { ...(a.materiales || {}), [i]: v } })} ancho />
+      return html`<div class="cuerpo-mat"><${Sel} l=${`${txm(c.n)} · ${fx(c.vol_cad / 1000, 1)} cm³ · ${[0, 1, 2].map((d) => fx(c.caja[d + 3] - c.caja[d], 0)).join('×')} mm`} v=${m.k} opts=${B.materiales.map((q) => ({ v: q.k, n: txm(q.n) }))} on=${(v) => set({ materiales: { ...(a.materiales || {}), [i]: v } })} ancho />
         <span class="mono">k ${fx(m.k300, 0)} → ${fx(m.k800, 0)} W/mK (300 → 800 K) · límite ${C(m.T_lim)} · funde desde ${C(m.T_sol)}</span></div>`;
     })}</section>`;
 }
@@ -77,34 +77,34 @@ export function CentroTermico({ st, act, Grafica }) {
   }, [corte, ang, k, N, esc && esc.id, esc && esc.escala[1]]);
   useEffect(() => { if (!play || !N) return undefined; const id = setInterval(() => setN((x) => ((x === null ? 0 : x) + 1) % N), 160); return () => clearInterval(id); }, [play, N]);
   const corre = (st.trabajos || []).some((t) => t.tipo === 'termico' && t.estado === 'corriendo' && t.proyecto === st.proyecto);
-  if (!R) return html`<div class="imgbox" style="padding:24px;gap:10px"><span class="lab">Térmico de la pared</span><p class="nota">${corre ? 'Calculando: los cuadros van saliendo aquí.' : 'Todavía no hay un cálculo. Elige la corrida, el material de cada cuerpo y pulsa Calcular.'}</p></div>`;
+  if (!R) return html`<div class="imgbox" style="padding:24px;gap:10px"><span class="lab">Térmico de la pared</span><p class="nota">${corre ? tx('Calculando: los cuadros van saliendo aquí.') : tx('Todavía no hay un cálculo. Elige la corrida, el material de cada cuerpo y pulsa Calcular.')}</p></div>`;
   const I = R.info, S = R.serie, ton = I.opciones.t_encendido, e = esc && esc.escala, viejo = R.viejo;
   const chk = (b, t) => html`<div class="chk"><i style=${'color:' + (b ? 'var(--ok)' : 'var(--aviso)')}>${b ? '✓' : '!'}</i><span>${t}</span></div>`;
   return html`
     ${viejo ? html`<p class="aviso">› Este resultado es de otro STEP: vuelve a calcular.</p>` : null}
     ${I.estado !== 'ok' && !corre ? html`<p class="aviso">› El cálculo se cortó a los ${fx(S.t[N - 1], 2)} s: esto es lo que alcanzó a guardar.</p>` : null}
     <div class="visor brk" ref=${caja}><div class="vbar">
-        <${Seg} opts=${['Iso', 'Lado', 'Frente', 'Atrás']} v=${-1} on=${(i) => V.current && V.current.vista(['iso', 'lado', 'frente', 'atras'][i])} />
-        <${Seg} opts=${['Corte']} v=${corte ? 0 : -1} on=${() => setCorte(!corte)} />
+        <${Seg} opts=${[tx('Iso'), tx('Lado'), tx('Frente'), tx('Atrás')]} v=${-1} on=${(i) => V.current && V.current.vista(['iso', 'lado', 'frente', 'atras'][i])} />
+        <${Seg} opts=${[tx('Corte')]} v=${corte ? 0 : -1} on=${() => setCorte(!corte)} />
         ${corte ? html`<input type="range" min="-90" max="90" step="5" value=${ang} style="width:120px" onInput=${(x) => setAng(+x.target.value)} title="giro del plano de corte alrededor del eje" />` : null}</div>
       ${e ? html`<div class="escala-t"><span>${fx(e[1], 0)} K</span><i style=${`background:linear-gradient(to top,${Array.from({ length: 9 }, (_, i) => { const L = V.current && V.current.term ? V.current.term.lut : null, q = 3 * Math.round(i * 255 / 8); return L ? `rgb(${L[q]},${L[q + 1]},${L[q + 2]})` : '#000'; }).join(',')})`}></i><span>${fx(e[0], 0)} K</span></div>` : null}
-      <div class="vpie"><span>t = ${fx(S.t[k], 2)} s · ${S.t[k] <= ton + 1e-6 ? 'encendido' : `apagado hace ${fx(S.t[k] - ton, 1)} s`}</span><span class="ok">lado del gas ${C(S.T_gas[k])} · exterior ${C(S.T_ext[k])}</span></div>
+      <div class="vpie"><span>t = ${fx(S.t[k], 2)} s · ${S.t[k] <= ton + 1e-6 ? tx('encendido') : tx`apagado hace ${fx(S.t[k] - ton, 1)} s`}</span><span class="ok">lado del gas ${C(S.T_gas[k])} · exterior ${C(S.T_ext[k])}</span></div>
       ${err ? html`<div class="vacio"><p class="error">✗ ${err}</p></div>` : null}</div>
-    <div class="imgbox"><div class="fila"><button class="tb chico" onClick=${() => setPlay(!play)}>${play ? 'Pausa' : 'Reproducir'}</button>
+    <div class="imgbox"><div class="fila"><button class="tb chico" onClick=${() => setPlay(!play)}>${play ? tx('Pausa') : tx('Reproducir')}</button>
       <input type="range" min="0" max=${N - 1} value=${k} style="flex:1" aria-label="instante" onInput=${(x) => { setPlay(false); setN(+x.target.value); }} /><span class="mono" style="font-size:11px;color:var(--txt3)">cuadro ${k + 1} / ${N}</span></div></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(480px,1fr));gap:12px">
-      <${Grafica} titulo="Temperatura máxima" t=${S.t} ut="s" series=${[{ n: 'lado del gas', c: '#ff8a5c', y: S.T_gas }, { n: 'exterior', c: '#4de1ff', y: S.T_ext.map((x) => x ?? NaN) }]} unidad="K" />
-      <${Grafica} titulo="Flujo de calor máximo" t=${S.t} ut="s" series=${[{ n: 'convección', c: '#ffb648', y: S.q_conv.map((x) => x / 1e6) }, { n: 'radiación', c: '#ff6fae', y: S.q_rad.map((x) => x / 1e6) }]} unidad="MW/m²" />
-      <${Grafica} titulo="Calor acumulado" t=${S.t} ut="s" series=${[{ n: 'entra del gas', c: '#ffb648', y: S.Q_conv.map((x, i) => (x + S.Q_rad[i]) / 1e3) }, { n: 'en el metal', c: '#ff8a5c', y: S.E_alm.map((x) => x / 1e3) }, { n: 'sale al aire', c: '#4de1ff', y: S.Q_ext.map((x) => -x / 1e3) }, ...(S.Q_liq ? [{ n: 'se lleva el líquido', c: '#5c9dff', y: S.Q_liq.map((x) => -x / 1e3) }] : [])]} unidad="kJ" />
-      ${S.fundido_g && I.cuerpos.some((c) => c.fundido_g > 0) ? html`<${Grafica} titulo="Metal fundido" t=${S.t} ut="s" series=${I.cuerpos.map((c, i) => ({ n: c.n, c: ['#ff5d5d', '#ffb648', '#4de1ff', '#b48cff', '#7dffb0'][i % 5], y: S.fundido_g[i], m: c.fundido_g })).filter((s) => s.m > 0)} unidad="g" />` : null}
-      <section class="tarj"><h3>Cada cuerpo ${I.cuerpos.some((c) => c.t_sol !== null) ? html`<${Ayuda}>Aquí el metal fundido se queda en su sitio. En el motor el gas se lo lleva: lo real es peor que esto.<//>` : null}</h3>${I.cuerpos.map((c) => html`<div class="cuerpo-res"><b>${c.n}</b><span>${c.material_n} · máx ${C(c.T_max)} a los ${fx(c.t_max, 1)} s</span>
-        <span class=${c.t_sol !== null ? 'mal' : c.t_lim !== null ? 'ojo' : 'bien'}>${c.t_sol !== null ? `✗ empieza a fundir (${C(c.T_sol)}) a los ${fx(c.t_sol, 2)} s${c.masa_g ? ` · hasta ${fx(c.fundido_g, c.fundido_g < 10 ? 2 : 0)} g líquidos (${fx(100 * c.fundido_g / c.masa_g, 1)} % de la pieza)` : ''}` : c.t_lim !== null ? `! pasa de ${C(c.T_lim)} a los ${fx(c.t_lim, 2)} s · hasta ${fx(100 * c.frac_lim, 1)} % de su masa` : `✓ no llega a ${C(c.T_lim)}`}</span></div>`)}</section>
+      <${Grafica} titulo="Temperatura máxima" t=${S.t} ut="s" series=${[{ n: tx('lado del gas'), c: '#ff8a5c', y: S.T_gas }, { n: tx('exterior'), c: '#4de1ff', y: S.T_ext.map((x) => x ?? NaN) }]} unidad="K" />
+      <${Grafica} titulo="Flujo de calor máximo" t=${S.t} ut="s" series=${[{ n: tx('convección'), c: '#ffb648', y: S.q_conv.map((x) => x / 1e6) }, { n: tx('radiación'), c: '#ff6fae', y: S.q_rad.map((x) => x / 1e6) }]} unidad="MW/m²" />
+      <${Grafica} titulo="Calor acumulado" t=${S.t} ut="s" series=${[{ n: tx('entra del gas'), c: '#ffb648', y: S.Q_conv.map((x, i) => (x + S.Q_rad[i]) / 1e3) }, { n: tx('en el metal'), c: '#ff8a5c', y: S.E_alm.map((x) => x / 1e3) }, { n: tx('sale al aire'), c: '#4de1ff', y: S.Q_ext.map((x) => -x / 1e3) }, ...(S.Q_liq ? [{ n: tx('se lleva el líquido'), c: '#5c9dff', y: S.Q_liq.map((x) => -x / 1e3) }] : [])]} unidad="kJ" />
+      ${S.fundido_g && I.cuerpos.some((c) => c.fundido_g > 0) ? html`<${Grafica} titulo="Metal fundido" t=${S.t} ut="s" series=${I.cuerpos.map((c, i) => ({ n: txm(c.n), c: ['#ff5d5d', '#ffb648', '#4de1ff', '#b48cff', '#7dffb0'][i % 5], y: S.fundido_g[i], m: c.fundido_g })).filter((s) => s.m > 0)} unidad="g" />` : null}
+      <section class="tarj"><h3>Cada cuerpo ${I.cuerpos.some((c) => c.t_sol !== null) ? html`<${Ayuda}>Aquí el metal fundido se queda en su sitio. En el motor el gas se lo lleva: lo real es peor que esto.<//>` : null}</h3>${I.cuerpos.map((c) => html`<div class="cuerpo-res"><b>${txm(c.n)}</b><span>${txm(c.material_n)} · máx ${C(c.T_max)} a los ${fx(c.t_max, 1)} s</span>
+        <span class=${c.t_sol !== null ? 'mal' : c.t_lim !== null ? 'ojo' : 'bien'}>${c.t_sol !== null ? tx`✗ empieza a fundir (${C(c.T_sol)}) a los ${fx(c.t_sol, 2)} s${c.masa_g ? tx` · hasta ${fx(c.fundido_g, c.fundido_g < 10 ? 2 : 0)} g líquidos (${fx(100 * c.fundido_g / c.masa_g, 1)} % de la pieza)` : ''}` : c.t_lim !== null ? tx`! pasa de ${C(c.T_lim)} a los ${fx(c.t_lim, 2)} s · hasta ${fx(100 * c.frac_lim, 1)} % de su masa` : tx`✓ no llega a ${C(c.T_lim)}`}</span></div>`)}</section>
     </div>
     <${ResultadoCanales} R=${R} k=${k} Grafica=${Grafica} />
     <section class="tarj"><h3>Comprobaciones</h3>
-      ${chk(Math.abs(S.error[N - 1]) < 1e-6, `Energía: entra − sale = acumulada, con error ${Math.abs(S.error[N - 1]).toExponential(1)}`)}
-      ${chk(!I.area_cad || Math.abs(I.area_mojada / I.area_cad - 1) < 0.1, `Área que toca el gas: ${fx(I.area_mojada, 0)} mm² en la malla${I.area_cad ? `, ${fx(I.area_cad, 0)} en el CAD` : ''}`)}
-      ${chk(I.cuerpos.every((c) => Math.abs(c.vol / c.vol_cad - 1) < 0.02), `Volumen de metal: ${fx(100 * (I.cuerpos.reduce((s, c) => s + c.vol, 0) / I.cuerpos.reduce((s, c) => s + c.vol_cad, 0) - 1), 2)} % contra el CAD`)}
+      ${chk(Math.abs(S.error[N - 1]) < 1e-6, tx`Energía: entra − sale = acumulada, con error ${Math.abs(S.error[N - 1]).toExponential(1)}`)}
+      ${chk(!I.area_cad || Math.abs(I.area_mojada / I.area_cad - 1) < 0.1, tx`Área que toca el gas: ${fx(I.area_mojada, 0)} mm² en la malla${I.area_cad ? tx`, ${fx(I.area_cad, 0)} en el CAD` : ''}`)}
+      ${chk(I.cuerpos.every((c) => Math.abs(c.vol / c.vol_cad - 1) < 0.02), tx`Volumen de metal: ${fx(100 * (I.cuerpos.reduce((s, c) => s + c.vol, 0) / I.cuerpos.reduce((s, c) => s + c.vol_cad, 0) - 1), 2)} % contra el CAD`)}
       ${(I.avisos || []).map((x) => html`<p class="aviso">› ${x}</p>`)}
       <p class="nota">${I.celdas.toLocaleString()} celdas de ${I.h} mm · gas de la corrida ${I.cfd.toUpperCase()} a ${fx(I.t_cfd_ms, 3)} ms (Pc ${fx(I.pc_psi, 0)} psi) · h de Bartz hasta ${fx(I.h0[1], 0)} W/m²K · ${I.t}</p></section>`;
 }

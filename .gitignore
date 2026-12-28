@@ -8,6 +8,7 @@ __pycache__/
 /resultados/
 /programa/programa.log
 /reacciones_usuario.json
+/preferencias.json
 
 # CAD: solo los modelos de prueba
 /cad/*

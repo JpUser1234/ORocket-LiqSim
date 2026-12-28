@@ -1,6 +1,6 @@
 // Ventanas encima del programa (no se mueven): la reacción química y dónde correr. Y la tarjeta de la reacción en uso.
 // Los números salen de combustion/reacciones.py (equilibrio propio); aquí no se calcula química.
-import { html, useState, useEffect, fx, num, Campo, RO, Ayuda, Seg, Prog, Sel, CASOS, tituloCaso } from './util.js';
+import { html, tx, txm, idioma, useState, useEffect, fx, num, Campo, RO, Ayuda, Seg, Prog, Sel, CASOS, tituloCaso } from './util.js';
 
 const TONOS = ['#4de1ff', '#2f9fb8', '#1f6f82', '#7f93a3', '#3d5566', '#56707f'];
 const RADIA = { H2O: '#ffb648', CO2: '#ff8a5c' };
@@ -33,7 +33,7 @@ function useEquilibrio(st, act, c, of, pc) {
   return { R, ok };
 }
 
-const mezclaN = (phi) => (phi > 1.02 ? 'rica' : phi < 0.98 ? 'pobre' : 'estequiométrica');
+const mezclaN = (phi) => (phi > 1.02 ? tx('rica') : phi < 0.98 ? tx('pobre') : tx('estequiométrica'));
 const Dato = ({ k, v }) => html`<div class="dato"><span>${k}</span><b>${v}</b></div>`;
 const Barra = ({ R }) => html`<div class="barra" aria-hidden="true">${R.productos.map(([n, x], i) => html`<span style=${`flex:0 0 ${100 * x}%;background:${colorEsp(n, i)}`}></span>`)}</div>`;
 const Ecs = ({ R, grande }) => html`<div class="ecs">${R.ecuaciones.map((e) => { const [i, d] = e.split(' → '); return grande ? html`<span style="font-size:14px;line-height:1.6">${e}</span>` : html`<span>${i} →<br /><i>${d}</i></span>`; })}</div>`;
@@ -50,8 +50,8 @@ export function PanelReaccion({ st, act }) {
       <button class="tb pri" aria-haspopup="dialog" onClick=${() => act.set({ ventana: 'reaccion' })}>Editar ▸</button></div>
     <span class="lab" style="font-size:10px">Estequiométrica · combustión completa</span><${Ecs} R=${P} />
     ${R ? html`<div class="datos"><${Dato} k="O/F" v=${fx(R.OF)} /><${Dato} k="O/F estequiométrica" v=${fx(R.OF_est)} /><${Dato} k="φ (dosado)" v=${`${fx(R.phi)} · ${mezclaN(R.phi)}`} /><${Dato} k="T cámara" v=${fx(R.Tc, 0) + ' K'} />
-        <${Dato} k="MW productos" v=${fx(R.MW) + ' g/mol'} /><${Dato} k="γ congelado" v=${fx(R.gamma, 3)} /><${Dato} k="c* (equilibrio)" v=${fx(R.cstar, 0) + ' m/s'} /><${Dato} k="Δh reacción" v=${fx(R.dhR_MJ_kg) + ' MJ/kg'} />
-        <${Dato} k="Pc de referencia" v=${r.pc_psi + ' psi'} /><${Dato} k="τ de combustión" v=${r.tau_ms + ' ms'} /><${Dato} k="ε del gas (radiación)" v=${fx(R.eps_g, 3)} /><${Dato} k="q_rad a pared de 600 K" v=${fx(R.q_rad_MW_m2) + ' MW/m²'} /></div>
+        <${Dato} k="MW productos" v=${fx(R.MW) + tx(' g/mol')} /><${Dato} k="γ congelado" v=${fx(R.gamma, 3)} /><${Dato} k="c* (equilibrio)" v=${fx(R.cstar, 0) + ' m/s'} /><${Dato} k="Δh reacción" v=${fx(R.dhR_MJ_kg) + tx(' MJ/kg')} />
+        <${Dato} k="Pc de referencia" v=${r.pc_psi + ' psi'} /><${Dato} k="τ de combustión" v=${r.tau_ms + ' ms'} /><${Dato} k="ε del gas (radiación)" v=${fx(R.eps_g, 3)} /><${Dato} k="q_rad a pared de 600 K" v=${fx(R.q_rad_MW_m2) + tx(' MW/m²')} /></div>
       <span class="lab" style="font-size:10px">Productos en equilibrio · fracción molar</span><${Barra} R=${R} />
       <div class="esps">${R.productos.map(([n, x], i) => html`<span><i style=${'background:' + colorEsp(n, i)}></i>${sub(n)} ${fx(x, 3)}${RADIA[n] ? html` <em>radia</em>` : null}</span>`)}</div>`
     : ok ? html`<div class="mono" style="font-size:12px;color:var(--txt3);display:flex;flex-direction:column;gap:8px">Calculando el equilibrio a O/F ${r.of} (unos segundos)…<${Prog} /></div>` : html`<p class="error">O/F o Pc fuera de rango.</p>`}
@@ -92,14 +92,14 @@ function FormReaccion({ st, act, f, set, alGuardar, alBorrar, salir }) {
             <label class="campo"><span class="rot">cp del vapor como el de… <${Ayuda}>Elige la molécula más parecida. Sin este dato la reacción sirve para el equilibrio, pero no para el CFD.<//></span><select value=${claveVapor(c.vapor)} onChange=${(e) => cambia(k, i, { vapor: e.target.value })}><option value="">No sé (solo equilibrio)</option>${vapores.map(([q, x]) => html`<option value=${q}>${x.nombre}</option>`)}</select></label></div>`}</div>`)}
       <button class="tb chico" style="align-self:flex-start" onClick=${() => set((g) => ({ ...g, [k]: [...g[k], nuevoComp('H2O', '0')] }))}>＋ Componente</button></section>`; };
   return html`<div class="detalle">
-    <section class="tarj am"><h3>${f.clave ? 'Editar reacción' : 'Reacción nueva'}</h3><div class="campos"><${Campo} l="Nombre de la reacción" v=${f.nombre} on=${(x) => set((g) => ({ ...g, nombre: x }))} /><${Campo} l="O/F de diseño" v=${f.OF} on=${(x) => set((g) => ({ ...g, OF: x }))} /></div></section>
-    ${lado('oxidante', 'Oxidante', 'o')}${lado('combustible', 'Combustible', 'c')}
-    <div class="fila"><button class="tb pri" disabled=${ocup || !f.nombre.trim()} onClick=${guardar}>${ocup ? 'Calculando…' : 'Calcular y guardar ▸'}</button><button class="tb" onClick=${salir}>Volver</button>
-      ${f.clave ? html`<button class="tb" style="margin-left:auto" onClick=${async () => { if (!borra) return setBorra(true); if (await act.reaccion('borrar', { clave: f.clave })) alBorrar(f.clave); else setBorra(false); return undefined; }}>${borra ? '¿Borrar? Pulsa otra vez' : 'Borrar reacción'}</button>` : null}</div></div>`;
+    <section class="tarj am"><h3>${f.clave ? tx('Editar reacción') : tx('Reacción nueva')}</h3><div class="campos"><${Campo} l="Nombre de la reacción" v=${f.nombre} on=${(x) => set((g) => ({ ...g, nombre: x }))} /><${Campo} l="O/F de diseño" v=${f.OF} on=${(x) => set((g) => ({ ...g, OF: x }))} /></div></section>
+    ${lado('oxidante', tx('Oxidante'), 'o')}${lado('combustible', tx('Combustible'), 'c')}
+    <div class="fila"><button class="tb pri" disabled=${ocup || !f.nombre.trim()} onClick=${guardar}>${ocup ? tx('Calculando…') : tx('Calcular y guardar ▸')}</button><button class="tb" onClick=${salir}>Volver</button>
+      ${f.clave ? html`<button class="tb" style="margin-left:auto" onClick=${async () => { if (!borra) return setBorra(true); if (await act.reaccion('borrar', { clave: f.clave })) alBorrar(f.clave); else setBorra(false); return undefined; }}>${borra ? tx('¿Borrar? Pulsa otra vez') : tx('Borrar reacción')}</button>` : null}</div></div>`;
 }
 
 // ============================================================================ ventana de la reacción
-const TABS = ['Reactivos', 'Reacción', 'Energía', 'Productos · radiación'];
+const TABS = [tx('Reactivos'), tx('Reacción'), tx('Energía'), tx('Productos · radiación')];
 export function VentanaReaccion({ st, act }) {
   const r0 = reac(st);
   const [v, setV] = useState({ clave: r0.clave, of: r0.of, pc_psi: r0.pc_psi, tau_ms: r0.tau_ms });
@@ -114,9 +114,9 @@ export function VentanaReaccion({ st, act }) {
   const set = (o) => setV({ ...v, ...o });
   const elegir = (p) => { setForm(null); set(p.clave === r0.clave ? { clave: r0.clave, of: r0.of, pc_psi: r0.pc_psi, tau_ms: r0.tau_ms } : { clave: p.clave, of: String(p.OF), pc_psi: v.pc_psi }); };
   const tauOk = num(v.tau_ms, 0) > 0;
-  const usar = () => { act.setProy({ ajustes: { ...(st.proy.ajustes || {}), reac: { ...v } } }); cerrar(); act.aviso(`Reacción: ${P.nombre} a O/F ${v.of}.`); };
+  const usar = () => { act.setProy({ ajustes: { ...(st.proy.ajustes || {}), reac: { ...v } } }); cerrar(); act.aviso(tx`Reacción: ${P.nombre} a O/F ${v.of}.`); };
   const tMax = Math.max(...R.barrido_OF_Tc.map((q) => q[1]));
-  const lados = [...R.oxidante.map((c) => ['Oxidante', c]), ...R.combustible.map((c) => ['Combustible', c])];
+  const lados = [...R.oxidante.map((c) => [tx('Oxidante'), c]), ...R.combustible.map((c) => [tx('Combustible'), c])];
   return html`<div class="velo" onClick=${(e) => e.target === e.currentTarget && cerrar()}><div class="ventana brk ancha" role="dialog" aria-modal="true" aria-labelledby="rx-tit">
     <header><div style="border-left-color:var(--aviso)"><span class="lab">Química · reacción</span><h2 id="rx-tit">${P.nombre}</h2>
         <p class="mono" style="margin:6px 0 0;font-size:12px;color:var(--txt3);text-transform:uppercase">${P.etiqueta} · Pc ${fx(R.Pc_bar, 1)} bar · equilibrio químico</p></div>
@@ -127,7 +127,7 @@ export function VentanaReaccion({ st, act }) {
           <b>${p.nombre}</b><small>${p.etiqueta}</small><span>Tc ${fx(p.Tc, 0)} K · O/F ${fx(p.OF)}${p.clave === r0.clave ? html`<i> · en uso</i>` : null}</span></button>`)}
         <button class="tb" style="justify-content:flex-start" onClick=${() => setForm(formNuevo())}>＋ Personalizada</button></nav>
       ${form ? html`<${FormReaccion} st=${st} act=${act} f=${form} set=${setForm} salir=${() => setForm(null)}
-          alGuardar=${(k, of) => { setForm(null); set({ clave: k, of: String(of).replace(',', '.') }); act.aviso('Reacción guardada.'); }} alBorrar=${(k) => { setForm(null); if (v.clave === k) set({ clave: B.activa, of: String((B.presets.find((p) => p.clave === B.activa) || B.presets[0]).OF) }); act.aviso('Reacción borrada.'); }} />` : html`<div class="detalle">
+          alGuardar=${(k, of) => { setForm(null); set({ clave: k, of: String(of).replace(',', '.') }); act.aviso(tx('Reacción guardada.')); }} alBorrar=${(k) => { setForm(null); if (v.clave === k) set({ clave: B.activa, of: String((B.presets.find((p) => p.clave === B.activa) || B.presets[0]).OF) }); act.aviso(tx('Reacción borrada.')); }} />` : html`<div class="detalle">
         ${P.usuario ? html`<button class="tb chico" style="align-self:flex-start" onClick=${() => setForm(formDe(P))}>Editar o borrar esta reacción</button>` : null}
         <${Seg} opts=${TABS} v=${tab} on=${setTab} />
         ${espera ? html`<div class="mono aviso" style="display:flex;flex-direction:column;gap:6px">Calculando a O/F ${v.of} y ${v.pc_psi} psi… mientras tanto se ven los valores del preset (O/F ${fx(P.OF)}).<${Prog} /></div>` : null}
@@ -137,29 +137,29 @@ export function VentanaReaccion({ st, act }) {
             ${lados.map(([l, c]) => html`<tr><td>${l}</td><td><span style="color:var(--txt)">${c.nombre}</span><br /><small style="color:var(--txt4)">${c.fuente}</small></td><td>${c.formula}</td><td class="num">${fx(c.frac_masa, 3)}</td><td>${c.fase}</td><td class="num">${fx(c.T_K, c.T_K < 100 ? 1 : 0)} K</td><td class="num">${c.h_kJ_mol > 0 ? '+' : ''}${fx(c.h_kJ_mol)}</td><td class="num">${c.hvap_kJ_mol === null ? '—' : fx(c.hvap_kJ_mol)}</td></tr>`)}</table></div></section>` : null}
         ${tab === 1 ? html`<section class="tarj"><h3>Reacción global</h3><span class="lab" style="font-size:10px">Estequiométrica · todo el C a CO₂ y todo el H a H₂O</span><${Ecs} R=${R} grande=${true} />
           <div class="campos tres"><${Campo} l="O/F de la simulación" a="Kilos de oxidante por kilo de combustible con que se calcula la llama. El caudal de cada entrada se pone aparte, en Contornos." v=${v.of} on=${(x) => set({ of: x })} /><${Campo} l="Pc de referencia (psi)" a="La presión a la que se calcula el equilibrio, y con la que arranca la cámara si empieza llena." v=${v.pc_psi} on=${(x) => set({ pc_psi: x })} /><${Campo} l="τ de combustión (ms)" a="Lo que tardan en quemarse los propelentes ya mezclados. Más chico = llama más corta. Si no lo conoces, deja el que viene." v=${v.tau_ms} on=${(x) => set({ tau_ms: x })} />
-            <${RO} l="O/F estequiométrica" v=${fx(R.OF_est)} /><${RO} l="φ = O/F_est / O/F" a="Más de 1: sobra combustible (mezcla rica). Menos de 1: sobra oxidante." v=${ok ? `${fx(R.OF_est / num(v.of, 1))} · mezcla ${mezclaN(R.OF_est / num(v.of, 1))}` : '—'} /><${RO} l="Modelo" v="Equilibrio · 19 especies C-H-O-N" /></div></section>` : null}
+            <${RO} l="O/F estequiométrica" v=${fx(R.OF_est)} /><${RO} l="φ = O/F_est / O/F" a="Más de 1: sobra combustible (mezcla rica). Menos de 1: sobra oxidante." v=${ok ? tx`${fx(R.OF_est / num(v.of, 1))} · mezcla ${mezclaN(R.OF_est / num(v.of, 1))}` : '—'} /><${RO} l="Modelo" v="Equilibrio · 19 especies C-H-O-N" /></div></section>` : null}
         ${tab === 2 ? html`<section class="tarj"><h3>Energía y rendimiento <${Ayuda}>c* e Isp son los de una tobera ideal con ε = 4 a la Pc de referencia: el techo, no lo que dará el CFD.<//></h3>
-          <div class="datos tres"><${Dato} k="h reactivos (como entran)" v=${fx(R.h_reactivos_kJ_kg, 0) + ' kJ/kg'} /><${Dato} k="Δh reacción · estequiométrica" v=${fx(R.dhR_MJ_kg) + ' MJ/kg'} /><${Dato} k="T cámara (equilibrio HP)" v=${fx(R.Tc, 0) + ' K'} />
-            <${Dato} k="cp productos" v=${fx(R.cp, 0) + ' J/kg·K'} /><${Dato} k="γ congelado" v=${fx(R.gamma, 3)} /><${Dato} k="MW productos" v=${fx(R.MW) + ' g/mol'} /><${Dato} k="c*" v=${fx(R.cstar, 0) + ' m/s'} />
+          <div class="datos tres"><${Dato} k="h reactivos (como entran)" v=${fx(R.h_reactivos_kJ_kg, 0) + ' kJ/kg'} /><${Dato} k="Δh reacción · estequiométrica" v=${fx(R.dhR_MJ_kg) + tx(' MJ/kg')} /><${Dato} k="T cámara (equilibrio HP)" v=${fx(R.Tc, 0) + ' K'} />
+            <${Dato} k="cp productos" v=${fx(R.cp, 0) + ' J/kg·K'} /><${Dato} k="γ congelado" v=${fx(R.gamma, 3)} /><${Dato} k="MW productos" v=${fx(R.MW) + tx(' g/mol')} /><${Dato} k="c*" v=${fx(R.cstar, 0) + ' m/s'} />
             <${Dato} k="T salida (ε = 4)" v=${fx(R.Te, 0) + ' K'} /><${Dato} k="Isp a 2000 ft" v=${fx(R.Isp_amb, 0) + ' s'} /><${Dato} k="Isp vacío" v=${fx(R.Isp_vac, 0) + ' s'} /></div>
           <span class="lab" style="font-size:10px">T de cámara contra O/F (equilibrio a la misma Pc)</span>
           ${R.barrido_OF_Tc.map(([of, T]) => { const on = Math.abs(of - R.OF) < 1e-9; return html`<div class=${'hbar' + (on ? ' on' : '')}><span>O/F ${fx(of)}</span><div><i style=${`width:${100 * T / tMax}%`}></i></div><span>${fx(T, 0)} K</span></div>`; })}</section>` : null}
         ${tab === 3 ? html`<section class="tarj"><h3>Productos en la cámara</h3>
           ${R.productos.map(([n, x], i) => html`<div class="hbar"><span style="color:var(--txt)">${sub(n)}</span><div><i style=${`width:${100 * x}%;background:${colorEsp(n, i)}`}></i></div><span>${fx(x, 3)} ${RADIA[n] ? html`<em>radia</em>` : null}</span></div>`)}</section>
           <section class="tarj am"><h3>Radiación del gas · Leckner <${Ayuda}>Usa el diámetro de cámara de entradas.py, no el del modelo importado: con otro motor, ε_g y q_rad cambian.<//></h3>
-          <div class="datos tres"><${Dato} k="p_H₂O" v=${fx(R.p_H2O_bar) + ' bar'} /><${Dato} k="p_CO₂" v=${fx(R.p_CO2_bar) + ' bar'} /><${Dato} k="L_m = 0.9·D cámara" v=${fx(R.L_m_cm) + ' cm'} /><${Dato} k="ε_H₂O" v=${fx(R.eps_H2O, 3)} /><${Dato} k="ε_CO₂" v=${fx(R.eps_CO2, 3)} />
-            <${Dato} k="Δε solape" v=${fx(R.solape, 3)} /><${Dato} k="ε_g mezcla" v=${fx(R.eps_g, 3)} /><${Dato} k="q_rad a pared de 600 K" v=${fx(R.q_rad_MW_m2) + ' MW/m²'} /></div>
+          <div class="datos tres"><${Dato} k="p_H₂O" v=${fx(R.p_H2O_bar) + tx(' bar')} /><${Dato} k="p_CO₂" v=${fx(R.p_CO2_bar) + tx(' bar')} /><${Dato} k="L_m = 0.9·D cámara" v=${fx(R.L_m_cm) + ' cm'} /><${Dato} k="ε_H₂O" v=${fx(R.eps_H2O, 3)} /><${Dato} k="ε_CO₂" v=${fx(R.eps_CO2, 3)} />
+            <${Dato} k="Δε solape" v=${fx(R.solape, 3)} /><${Dato} k="ε_g mezcla" v=${fx(R.eps_g, 3)} /><${Dato} k="q_rad a pared de 600 K" v=${fx(R.q_rad_MW_m2) + tx(' MW/m²')} /></div>
           ${R.fuera_de_rango_rad ? html`<p class="aviso">› T de cámara > 2500 K, fuera del rango de la correlación: ε_g es solo orientativa.</p>` : null}</section>` : null}
       </div>`}</div>
     <footer><span class="mono" style=${`flex:1 1 300px;font-size:12px;line-height:1.5;color:${P.cfd_ok ? 'var(--ok)' : 'var(--aviso)'}`}>${form ? '' : `● ${P.nota_cfd}`}</span>
-      <button class="tb" onClick=${cerrar}>Cancelar</button><button class="tb pri" disabled=${!ok || !tauOk || !!form} onClick=${usar}>${P.cfd_ok ? 'Usar esta reacción' : 'Usar · solo equilibrio'} ▸</button></footer>
+      <button class="tb" onClick=${cerrar}>Cancelar</button><button class="tb pri" disabled=${!ok || !tauOk || !!form} onClick=${usar}>${P.cfd_ok ? tx('Usar esta reacción') : tx('Usar · solo equilibrio')} ▸</button></footer>
   </div></div>`;
 }
 
 // ============================================================================ ventana Ejecutar
 // el lado que manda en el paso de tiempo: en una malla adaptativa, el más chico
 const hFino = (x) => (x.adaptativa ? x.h_min_mm || x.adaptativa.h_min : x.h_mm || x.h);
-const EQ = [['Local', 'esta laptop'], ['Colab', 'GPU de Google'], ['Modal', 'GPU por segundo']];
+const EQ = [[tx('Local'), tx('esta laptop')], ['Colab', tx('GPU de Google')], ['Modal', tx('GPU por segundo')]];
 const Orden = ({ t }) => html`<pre class="orden">${t}</pre>`;
 export function VentanaEjecutar({ st, act, caso }) {
   const [eq, setEq] = useState(0);
@@ -178,18 +178,18 @@ export function VentanaEjecutar({ st, act, caso }) {
   const mem = d3 && m ? (String(c.precision) === '32' && m.memoria_solver_mb_32) || m.memoria_solver_mb : null;
   return html`<div class="velo" onClick=${(e) => e.target === e.currentTarget && cerrar()}><div class="ventana brk" role="dialog" aria-modal="true" aria-labelledby="run-tit">
     <header><div><span class="lab">Ejecutar · dónde corre el solver</span><h2 id="run-tit">CFD · ${tituloCaso(caso, { corte: m && m.corte, angulo: m && m.angulo })}</h2>
-        <p class="mono" style="margin:6px 0 0;font-size:12px;color:var(--txt3)">${m ? `${m.fluido.toLocaleString()} celdas · ${m.adaptativa ? `de ${m.adaptativa.h_min} a ${m.adaptativa.h_max} mm` : `h ${m.h} mm`} · ` : ''}${c.t_fin_ms} ms · ${rx.P ? rx.P.nombre : rx.clave} a O/F ${rx.of} · float${d3 ? c.precision : 64}</p></div>
+        <p class="mono" style="margin:6px 0 0;font-size:12px;color:var(--txt3)">${m ? tx`${m.fluido.toLocaleString()} celdas · ${m.adaptativa ? tx`de ${m.adaptativa.h_min} a ${m.adaptativa.h_max} mm` : `h ${m.h} mm`} · ` : ''}${c.t_fin_ms} ms · ${rx.P ? rx.P.nombre : rx.clave} a O/F ${rx.of} · float${d3 ? c.precision : 64}</p></div>
       <button class="tb cerrar" onClick=${cerrar} aria-label="Cerrar">×</button></header>
     <div class="cuerpo">
       <div class="equipos" role="tablist">${EQ.map(([n, d], i) => html`<button role="tab" aria-selected=${eq === i} class=${eq === i ? 'on' : ''} onClick=${() => setEq(i)}><b>${n}</b><span>${d}</span></button>`)}</div>
       ${eq === 0 ? html`<section class="tarj"><h3>Equipo local <${Ayuda}>Tarda de 10 a 30 s en arrancar. Puedes seguir usando la computadora mientras corre; si cierras el programa, la corrida se cancela (avisa antes).<//></h3><div class="campos tres">
-          <${RO} l="Dispositivo" v=${`CPU · ${E ? E.hilos : '…'} hilos`} /><${RO} l="Prioridad" v="Baja (nice 10)" /><${RO} l="Memoria" v=${`${mem ? `≈ ${fx(mem / 1024, 1)} GB` : '≈ 0.6 GB'}${E ? ` de ${fx(E.libre_mb / 1024, 1)} libres` : ''}`} />
-          <${RO} l="Ritmo de la última corrida" v=${I && I.pasos && local ? `${fx((I.s_paso || I.seg / I.pasos) * 1000, 1)} ms/paso` : 'sin corridas'} /><${RO} l="Pasos estimados" v=${pasos ? Math.round(pasos).toLocaleString() : '—'} /><${RO} l="Tiempo estimado" v=${dur || 'se sabe tras la primera'} /></div>
+          <${RO} l="Dispositivo" v=${tx`CPU · ${E ? E.hilos : '…'} hilos`} /><${RO} l="Prioridad" v="Baja (nice 10)" /><${RO} l="Memoria" v=${`${mem ? `≈ ${fx(mem / 1024, 1)} GB` : '≈ 0.6 GB'}${E ? tx` de ${fx(E.libre_mb / 1024, 1)} libres` : ''}`} />
+          <${RO} l="Ritmo de la última corrida" v=${I && I.pasos && local ? tx`${fx((I.s_paso || I.seg / I.pasos) * 1000, 1)} ms/paso` : tx('sin corridas')} /><${RO} l="Pasos estimados" v=${pasos ? Math.round(pasos).toLocaleString() : '—'} /><${RO} l="Tiempo estimado" v=${dur || tx('se sabe tras la primera')} /></div>
           ${E && mem && mem > 0.8 * E.libre_mb ? html`<p class="error">No cabe con holgura en la memoria libre: usa un h más grande o cierra otros programas.</p>` : null}</section>` : null}
       ${eq === 1 ? html`<${TabColab} act=${act} caso=${caso} m=${m} mem=${mem} c=${c} />` : null}
       ${eq === 2 ? html`<${TabModal} st=${st} act=${act} caso=${caso} c=${c} m=${m} I=${I} mem=${mem} mo=${mo} setMo=${setMo} />` : null}
     </div>
-    <footer><span class="mono" style="flex:1 1 220px;font-size:12px;color:var(--cian2)">${eq === 0 ? (dur ? `${c.t_fin_ms} ms · ${dur}` : `${c.t_fin_ms} ms`) : eq === 1 ? 'Colab se arranca desde su página.' : mo.ok ? `Gasta como mucho ${fx(num(mo.tope, 1), 2)} USD` : 'Marca la casilla del gasto para lanzar.'}</span>
+    <footer><span class="mono" style="flex:1 1 220px;font-size:12px;color:var(--cian2)">${eq === 0 ? (dur ? `${c.t_fin_ms} ms · ${dur}` : `${c.t_fin_ms} ms`) : eq === 1 ? tx('Colab se arranca desde su página.') : mo.ok ? tx`Gasta como mucho ${fx(num(mo.tope, 1), 2)} USD` : tx('Marca la casilla del gasto para lanzar.')}</span>
       <button class="tb" onClick=${cerrar}>Cancelar</button>
       ${eq === 2 ? html`<button class="tb pri" disabled=${!mo.ok || !m || !mo.gpu} onClick=${() => { cerrar(); act.lanzarModal(caso, mo, 0, mo.cont); }}>Lanzar en Modal ▸</button>`
         : eq === 0 ? html`<button class="tb pri" onClick=${() => { cerrar(); act.lanzarCFD(false, caso); }}>Ejecutar aquí ▸</button>` : null}</footer>
@@ -206,9 +206,9 @@ function TabColab({ act, caso, m, mem, c }) {
   return html`<section class="tarj"><h3>Google Colab · gratis, a mano <${Ayuda}>Los cuadros se guardan en tu Drive (motor_cfd/): si la sesión se corta, «Ejecutar todo» sigue desde ahí.<//></h3>
       ${d3 && String(c.precision) === '64' ? html`<p class="aviso">› La T4 de Colab calcula en float64 a 1/32 de su velocidad: con float32 (en Tiempo) rinde mucho más.</p>` : null}
       ${mem && mem > 15000 ? html`<p class="error">✗ La T4 tiene 16 GB y esta malla pide ≈ ${fx(mem / 1024, 1)}: usa un h más grande.</p>` : null}
-      ${paso(1, 'Arma un cuaderno con la malla y el código dentro.', html`<div class="fila"><button class="tb pri" disabled=${!m || oc} onClick=${arma}>${oc ? 'Un momento…' : 'Armar el cuaderno'}</button>${C ? html`<button class="tb" onClick=${() => act.fuera('carpeta')}>Ver la carpeta</button>` : null}</div>${C ? html`<code class="ruta">${C.archivo} · ${C.mb} MB</code>` : null}`)}
-      ${paso(2, 'En Colab: Archivo → Subir cuaderno; Entorno de ejecución → GPU T4; Ejecutar todo.', html`<div class="fila"><button class="tb" disabled=${!C} onClick=${() => act.fuera('colab')}>Abrir Colab en el navegador</button></div>`)}
-      ${paso(3, 'Al terminar se descarga un .zip: tráelo aquí para verlo.', html`<div class="fila"><label class=${'tb' + (oc ? ' dis' : '')} style="cursor:pointer">Traer resultados…<input type="file" accept=".zip" style="display:none" onChange=${(e) => { trae(e.target.files[0]); e.target.value = ''; }} /></label></div>`)}
+      ${paso(1, tx('Arma un cuaderno con la malla y el código dentro.'), html`<div class="fila"><button class="tb pri" disabled=${!m || oc} onClick=${arma}>${oc ? tx('Un momento…') : tx('Armar el cuaderno')}</button>${C ? html`<button class="tb" onClick=${() => act.fuera('carpeta')}>Ver la carpeta</button>` : null}</div>${C ? html`<code class="ruta">${C.archivo} · ${C.mb} MB</code>` : null}`)}
+      ${paso(2, tx('En Colab: Archivo → Subir cuaderno; Entorno de ejecución → GPU T4; Ejecutar todo.'), html`<div class="fila"><button class="tb" disabled=${!C} onClick=${() => act.fuera('colab')}>Abrir Colab en el navegador</button></div>`)}
+      ${paso(3, tx('Al terminar se descarga un .zip: tráelo aquí para verlo.'), html`<div class="fila"><label class=${'tb' + (oc ? ' dis' : '')} style="cursor:pointer">Traer resultados…<input type="file" accept=".zip" style="display:none" onChange=${(e) => { trae(e.target.files[0]); e.target.value = ''; }} /></label></div>`)}
       ${err ? html`<p class="error">✗ ${err}</p>` : null}</section>`;
 }
 
@@ -238,7 +238,7 @@ function TabModal({ st, act, caso, c, m, I, mem, mo, setMo }) {
   if (!D) return html`<section class="tarj"><h3>Modal</h3><p class="nota">Consultando la cuenta y las tarifas (no gasta)…</p></section>`;
   const C = D.cuenta, R = D.corrida;
   if (!C.sesion) return html`<section class="tarj am"><h3>Modal · sin sesión</h3>
-      ${!C.instalado ? html`<p class="nota">Falta la biblioteca:</p><${Orden} t=${`${C.python || 'python'} -m pip install modal`} />` : html`<p class="nota">Inicia sesión una vez, en una terminal (abre el navegador):</p><${Orden} t=${`${C.python || 'python'} -m modal setup`} />${C.error ? html`<p class="aviso">› ${C.error}</p>` : null}`}
+      ${!C.instalado ? html`<p class="nota">Falta la biblioteca:</p><${Orden} t=${tx`${C.python || 'python'} -m pip install modal`} />` : html`<p class="nota">Inicia sesión una vez, en una terminal (abre el navegador):</p><${Orden} t=${tx`${C.python || 'python'} -m modal setup`} />${C.error ? html`<p class="aviso">› ${C.error}</p>` : null}`}
       <button class="tb" onClick=${() => leer(true)}>Ya está, volver a mirar</button></section>`;
   const K = costoModal(mo, C, c, m, I, D.medidas, caso), G = K.G, memG = mem ? mem / 1024 : null;
   const lento = caso !== '2d' && G && G.f64 < 0.1 && String(c.precision) === '64';
@@ -246,21 +246,21 @@ function TabModal({ st, act, caso, c, m, I, mem, mo, setMo }) {
   return html`<section class="tarj"><h3>GPU <${Ayuda}>Costo = tiempo × tarifa, más cerca de un minuto de arranque. Si el ritmo dice «otro solver» o «sin medir», pulsa «Solo medir la velocidad» para tener el de este motor.<//>${C.simulado ? html` <span class="boceto" style="margin-left:auto">simulada en este equipo</span>` : null}</h3>
       <div class="gpus" role="radiogroup" aria-label="GPU">${C.gpus.map((g) => html`<button role="radio" aria-checked=${mo.gpu === g.k} class=${mo.gpu === g.k ? 'on' : ''} disabled=${memG && memG > g.mem_gb * 0.9} onClick=${() => setMo({ gpu: g.k, ok: false })}><b>${g.n.replace('Nvidia ', '')}</b><span>${fx(g.usd_h, 2)} USD/h</span></button>`)}</div>
       ${lento ? html`<p class="aviso">› ${G.n} calcula en float64 a 1/${Math.round(1 / G.f64)} de su velocidad: con float32 (en Tiempo) rinde mucho más.</p>` : null}
-      <div class="campos tres"><${RO} l="Memoria que pide" v=${memG ? `≈ ${fx(memG, 1)} GB${G ? ` de ${G.mem_gb}` : ''}` : '≈ 1 GB'} />
-        <${RO} l=${K.medido ? 'Ritmo medido' : K.sp ? 'Ritmo (otro solver)' : 'Ritmo'} v=${K.sp ? `${fx(K.sp * 1000, 1)} ms/paso` : 'sin medir'} />
-        <${RO} l="Tiempo · costo" v=${K.usd ? `~${durTxt(K.seg)} · ${fx(K.usd, 2)} USD` : 'mide primero'} /></div></section>
+      <div class="campos tres"><${RO} l="Memoria que pide" v=${memG ? `≈ ${fx(memG, 1)} GB${G ? tx` de ${G.mem_gb}` : ''}` : '≈ 1 GB'} />
+        <${RO} l=${K.medido ? tx('Ritmo medido') : K.sp ? tx('Ritmo (otro solver)') : tx('Ritmo')} v=${K.sp ? tx`${fx(K.sp * 1000, 1)} ms/paso` : tx('sin medir')} />
+        <${RO} l="Tiempo · costo" v=${K.usd ? `~${durTxt(K.seg)} · ${fx(K.usd, 2)} USD` : tx('mide primero')} /></div></section>
     <section class="tarj am"><h3>Gasto <${Ayuda}>Al llegar al tope la corrida se detiene sola y guarda su estado: se puede continuar después. Los cuadros se bajan solos mientras corre. Si cierras el programa, sigue corriendo en Modal; «Cancelar» sí la detiene.<//></h3>
-      <div class="campos tres"><${Campo} l="Tope · USD" v=${mo.tope ?? ''} on=${(v) => setMo({ tope: v, ok: false })} /><${RO} l="Equivale a" v=${topeSeg > 0 ? durTxt(topeSeg) : '—'} /><${RO} l="Consumo del mes" v=${C.usado_usd !== null && C.usado_usd !== undefined ? `${fx(C.usado_usd, 2)} USD${C.cobrado_usd === 0 ? ' · cubierto' : ''}` : '—'} /></div>
+      <div class="campos tres"><${Campo} l="Tope · USD" v=${mo.tope ?? ''} on=${(v) => setMo({ tope: v, ok: false })} /><${RO} l="Equivale a" v=${topeSeg > 0 ? durTxt(topeSeg) : '—'} /><${RO} l="Consumo del mes" v=${C.usado_usd !== null && C.usado_usd !== undefined ? `${fx(C.usado_usd, 2)} USD${C.cobrado_usd === 0 ? tx(' · cubierto') : ''}` : '—'} /></div>
       ${corta ? html`<p class="aviso">› Con este tope la corrida se cortaría antes de terminar.</p>` : null}
       ${I && I.t_ms > 0 ? html`<label class="casilla"><input type="checkbox" checked=${!!mo.cont} onChange=${(e) => setMo({ cont: e.target.checked })} /> Continuar desde t = ${fx(I.t_ms, 3)} ms en vez de empezar de cero</label>` : null}
       <label class="casilla"><input type="checkbox" checked=${mo.ok} onChange=${(e) => setMo({ ok: e.target.checked })} /> Acepto gastar hasta ${fx(num(mo.tope, 0), 2)} USD de mi cuenta de Modal</label>
       <div class="fila"><button class="tb" disabled=${!mo.ok || !m || !mo.gpu} onClick=${() => { act.set({ ventana: null }); act.lanzarModal(caso, mo, D.valores.banco_pasos); }}>Solo medir la velocidad (${D.valores.banco_pasos * 2} pasos)</button></div></section>
-    ${R ? html`<section class="tarj"><h3>Última corrida en Modal</h3><div class="kv"><span>Estado</span><span>${({ ok: 'terminó', tope: 'llegó al tope', corriendo: 'corriendo', cancelada: 'cancelada', banco: 'medida', error: 'falló' })[R.estado] || R.estado}</span><span>GPU · costo</span><span>${R.gpu} · ${fx(R.usd, 2)} USD</span><span>Cuadros bajados</span><span>${R.bajados}</span></div></section>` : null}`;
+    ${R ? html`<section class="tarj"><h3>Última corrida en Modal</h3><div class="kv"><span>Estado</span><span>${({ ok: tx('terminó'), tope: tx('llegó al tope'), corriendo: tx('corriendo'), cancelada: tx('cancelada'), banco: tx('medida'), error: tx('falló') })[R.estado] || R.estado}</span><span>GPU · costo</span><span>${R.gpu} · ${fx(R.usd, 2)} USD</span><span>Cuadros bajados</span><span>${R.bajados}</span></div></section>` : null}`;
 }
 
 // ============================================================================ ventana Importar: ya hay un modelo abierto
 export function VentanaImportar({ st, act }) {
-  const f = st.porImportar, demo = f === 'demo', nom = demo ? 'Motor de prueba' : f.name.replace(/\.(step|stp)$/i, '');
+  const f = st.porImportar, demo = f === 'demo', nom = demo ? tx('Motor de prueba') : f.name.replace(/\.(step|stp)$/i, '');
   const cerrar = () => act.set({ ventana: null, porImportar: null });
   const T = (st.proy.tapas || []).length, Gr = (st.proy.grupos || []).length;
   return html`<div class="velo" onClick=${(e) => e.target === e.currentTarget && cerrar()}><div class="ventana brk" role="dialog" aria-modal="true" aria-labelledby="imp-tit" style="max-width:560px">
@@ -268,7 +268,7 @@ export function VentanaImportar({ st, act }) {
     <div class="cuerpo"><section class="tarj act"><h3>¿Dónde lo pongo? <${Ayuda}>Un proyecto nuevo es lo normal si es otro motor: «${st.proyecto}» queda como está.<//></h3>
       <button class="tb pri" onClick=${() => (demo ? act.importarDemo(true) : act.traer(f, true))}>En un proyecto nuevo ▸</button></section>
     <section class="tarj am"><h3>O reemplazar el modelo de «${st.proyecto}»</h3>
-      <p class="aviso">› Se borran su volumen de gas${T || Gr ? `, sus ${T} tapa(s) y sus ${Gr} grupo(s)` : ', sus tapas y sus grupos'}. Las mallas y corridas quedan, pero hay que volver a mallar.</p>
+      <p class="aviso">› Se borran su volumen de gas${T || Gr ? tx`, sus ${T} tapa(s) y sus ${Gr} grupo(s)` : tx(', sus tapas y sus grupos')}. Las mallas y corridas quedan, pero hay que volver a mallar.</p>
       <button class="tb peligro" onClick=${() => (demo ? (cerrar(), act.reemplazarDemo()) : act.traer(f, false))}>Reemplazar</button></section></div>
     <footer><span style="flex:1"></span><button class="tb" onClick=${cerrar}>Cancelar</button></footer>
   </div></div>`;
