@@ -14,7 +14,7 @@ import threading
 import time
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
-CODIGO = ["entradas.py", "combustion/cfd_general.py", "combustion/cfd_general_3d.py", "combustion/cfd_arbol.py", "combustion/arbol.py", "combustion/malla_cuna.py", "combustion/gotas.py", "combustion/equilibrio.py",
+CODIGO = ["entradas.py", "combustion/cfd_general.py", "combustion/cfd_general_3d.py", "combustion/cuadros.py", "combustion/compilado.py", "combustion/cfd_arbol.py", "combustion/arbol.py", "combustion/malla_cuna.py", "combustion/gotas.py", "combustion/equilibrio.py",
           "combustion/termo_nasa7.json", "combustion/propelentes.json", "programa/__init__.py", "programa/trabajos.py"]
 OPCIONALES = ["reacciones_usuario.json"]             # reacciones añadidas desde la interfaz
 DATOS_OPC = ["pared_T.npz"]                          # temperatura de la pared, si algún grupo está acoplado al térmico

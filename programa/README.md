@@ -22,6 +22,7 @@ cd "Motor  2200K"
 - **Si quedó viva una versión anterior** (o no responde), la ventana lo dice y ofrece "Cerrarla y continuar".
 - **Al importar**, la pantalla de carga dice en qué paso va y cuánto lleva, y deja cancelar o abrir el modelo sin fusionar.
 - La ventana necesita Qt: `pip install PySide6` (~670 MB, sin administrador). Sin él se abre el navegador.
+- Las corridas locales usan `numba` (`pip install numba`). Sin él también corren, de 8 a 20 veces más lento. La primera corrida tarda unos 10 s más: ahí se compila, y queda guardado.
 
 **Cómo está hecho.** Un servidor local de Python hace el trabajo. gmsh va en un proceso aparte (`obrero.py`): si una operación
 no termina, se mata ese proceso y el programa sigue. La ventana (`ventana.py`) muestra la interfaz de `programa/web` con el
@@ -134,7 +135,7 @@ volumen. Se gira con el ratón, como en el térmico. También se puede abrir dur
 
 | Opción | Qué permite | Cuánto ocupa |
 |---|---|---|
-| **Todo el volumen** (por defecto) | cortar cualquier cuadro por donde sea | unos 13 bytes por celda y cuadro: 13 MB por cuadro con un millón de celdas |
+| **Todo el volumen** (por defecto) | cortar cualquier cuadro por donde sea | unos 5 bytes por celda y cuadro: 5 MB por cuadro con un millón de celdas |
 | **Solo los cortes** | ver los cortes de siempre; en 3D, solo por esos planos | de 0.5 a 1.5 MB por cuadro, con 0.2 a 1.7 millones de celdas |
 
 El panel calcula el espacio antes de lanzar, y si no cabe en el disco no deja empezar. El 2D siempre guarda todo.
@@ -202,7 +203,7 @@ entra por el otro. Ve los chorros sueltos y el giro, como el 3D, con unas k vece
 
 Motor de prueba con 4 agujeros, h = 1 mm, 0.12 ms, las tres corridas a la vez en la laptop:
 
-| Corrida | Celdas | Tiempo | Pc | Empuje |
+| Corrida | Celdas | Tiempo (antes de compilar el paso; ahora es menos) | Pc | Empuje |
 |---|---|---|---|---|
 | 3D completo | 83 mil | 183 s | 229.6 psi | 290 N |
 | Cuña de 180° | 44 mil | 162 s | 230.2 psi | 283 N |
@@ -398,7 +399,13 @@ Dentro de un cuadro `f_XXXX.npz` con todo el volumen, un valor por celda en el o
 | `vol_liq`, `gota_X`, `gota_m`, `gota_n`, `gota_T`, `gota_v`, `gota_g` | con líquido: kg de líquido por m³, y de cada paquete su posición [mm], masa, número de gotas, temperatura, velocidad y propelente |
 | `vol_ijk`, `vol_nivel` | si la malla sigue al flujo: sitio y tamaño de cada celda en ese cuadro |
 
-Van en `float16`, que redondea a menos de 0.05 %; `entradas.py` (`CFD["volumen_tipo"]`) permite pasar a `float32`, 2.5 veces más grande.
+**Cómo se comprimen** (`combustion/cuadros.py`). Los últimos dígitos de un número son ruido, y el ruido no se comprime. Por eso cada campo se redondea a un paso más fino que un
+color de la pantalla (1 K, Mach 0.002, 0.1 m/s, 1/1024 de fracción; la presión, a 0.05 % de su valor), se guarda la diferencia con la celda anterior, que casi siempre es la
+de al lado, y el zip hace el resto. Un cuadro de 2.2 millones de celdas pasa de 34 a 11 MB. El estado para continuar (`estado_final.npz`) va sin redondear.
+
+- **Leerlos desde Python:** `cuadros.leer("campos/f_0010.npz")["vol_T"]`. Abre también los cuadros de antes. Con `np.load` a secas se ven los trozos, no los campos.
+- **Una corrida vieja** se pasa a este formato con `python combustion/cuadros.py --compactar CARPETA/cfd3d`. Comprueba cada cuadro antes de sustituirlo. Lo redondeado no se recupera.
+- **Sin redondear:** `CFD["volumen_tipo"]` en `entradas.py`: `"float16"` (3 veces más grande) o `"float32"` (8 veces).
 
 En la carpeta del programa: `preferencias.json` (el idioma) y `reacciones_usuario.json` (tus reacciones). Ninguno se sube al repositorio.
 
@@ -461,6 +468,8 @@ Si falta una traducción, sale el español; no se rompe nada.
 | **Crisis de ebullición** en los canales | solo avisa de que la pared pasa la temperatura de ebullición | subir caudal o presión hasta que no salga el aviso |
 | **CFD del líquido refrigerante** | el líquido se calcula como una corriente media por sección | para repartos entre canales, un canal por corrida |
 | **N₂O como refrigerante** | faltan su viscosidad y su conductividad | — |
+| **Malla adaptativa compilada para el procesador** | la uniforme, la cuña y el 2D ya; la adaptativa sigue en JAX, unas 10 veces más lenta por celda en la laptop | uniforme en local, o la adaptativa en Modal |
+| **Exprimir la GPU** | sin medir: hace falta una prueba corta en Modal | — |
 | **Paso de tiempo local** (celdas gruesas con Δt mayor, como en Fluent) | sin empezar: hoy la celda más fina fija el Δt de todas | "Lo más fino" un nivel arriba duplica el paso |
 | **Que el gas se lleve el metal fundido** | el líquido se queda en su sitio | leer desde cuándo funde |
 | **Gotas en los videos y en 3D** | se ven sobre los cortes de Resultados; cada cuadro ya guarda la posición de los paquetes, falta dibujarlos como puntos | — |

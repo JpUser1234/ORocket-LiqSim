@@ -91,8 +91,8 @@ El manual completo está en [`programa/README.md`](programa/README.md).
 
 | Corrida | Celdas | Dónde | Tiempo |
 |---|---|---|---|
-| 2D, h = 0.5 mm | 16 mil | laptop de 8 núcleos | ~3.5 min por ms simulado |
-| 3D uniforme, h = 1 mm | 300 mil | laptop de 8 núcleos | ~40 min por ms simulado |
+| 2D, h = 0.5 mm | 16 mil | laptop de 8 núcleos, sin GPU | ~45 s por ms simulado |
+| 3D uniforme, h = 1 mm | 300 mil | laptop de 8 núcleos, sin GPU | ~7 min por ms simulado |
 | 3D de vuelta completa, 2 ms (la de arriba) | 2.19 millones | Modal, A100 | 17 min |
 | 3D uniforme con el inyector del Mojave Sphinx, 3 ms | 1.66 millones | Modal, A100 | 7 min, 0.28 USD |
 | 3D uniforme con el mismo inyector a caudal completo, 5 ms | 2.20 millones | Modal, A100 | 24 min, 0.95 USD |
@@ -107,6 +107,7 @@ Los solvers traen pruebas que se corren con un comando. Algunas:
 |---|---|
 | Tubo de choque de Sod contra la solución exacta (3D) | error medio 0.0043 |
 | Masa y energía en una caja cerrada | constantes a redondeo |
+| Paso compilado para el procesador (numba) contra el de GPU (JAX), mismo arranque, 40 pasos | iguales en 14 cifras |
 | Cuña contra 3D completo, el mismo motor en una GPU | Pc a 1 %, empuje a 0.3 % |
 | Malla adaptativa contra uniforme | Pc a 0.6 % o menos y empuje a 3.6 %, 4 veces más rápido |
 | Calor y rozamiento en un cono contra la integral a mano | −0.4 % y −1.3 % con h = 0.25 mm |
@@ -128,7 +129,7 @@ Sirve para comparar diseños y entender el flujo. **No lo uses como única base 
 | Carpeta | Qué hay |
 |---|---|
 | `programa/` | la ventana, el servidor local, la lectura del STEP y los malladores |
-| `combustion/` | química y solvers del flujo (2D, cuña, 3D, malla adaptativa, gotas), en [JAX](https://github.com/jax-ml/jax) |
+| `combustion/` | química y solvers del flujo (2D, cuña, 3D, malla adaptativa, gotas), en [JAX](https://github.com/jax-ml/jax) para la GPU y compilados con [numba](https://numba.pydata.org) para el procesador |
 | `sim/` | temperatura de la pared, refrigeración, radiación y videos |
 | `remoto/`, `colab/` | correr en Modal y en Google Colab |
 | `geometria/` | análisis del CAD |
@@ -146,6 +147,6 @@ Documentos:
 ## Créditos y licencia
 
 - El motor de prueba y los datos de operación de referencia vienen del **Mojave Sphinx** y de **HalfCatSim**, de [Half Cat Rocketry](https://www.halfcatrocketry.com), publicados bajo la GPL v3.
-- Usa [gmsh](https://gmsh.info), [JAX](https://github.com/jax-ml/jax), [ParaView](https://www.paraview.org), [three.js](https://threejs.org), [Preact](https://preactjs.com) y [Qt para Python](https://doc.qt.io/qtforpython). Las licencias de lo que va incluido están en `programa/web/vendor/licencias/`.
+- Usa [gmsh](https://gmsh.info), [JAX](https://github.com/jax-ml/jax), [numba](https://numba.pydata.org), [ParaView](https://www.paraview.org), [three.js](https://threejs.org), [Preact](https://preactjs.com) y [Qt para Python](https://doc.qt.io/qtforpython). Las licencias de lo que va incluido están en `programa/web/vendor/licencias/`.
 
 Este proyecto se publica bajo la [GPL versión 3 o posterior](LICENSE).

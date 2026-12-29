@@ -39,6 +39,7 @@ for d in (RAIZ, AQUI, RAIZ / "combustion", RAIZ / "geometria"):
 import numpy as np  # noqa: E402
 
 import entradas as E  # noqa: E402
+import cuadros  # noqa: E402
 from programa.idioma import T as tr, TM as tr_msg  # noqa: E402
 from programa.trabajos import progreso  # noqa: E402
 
@@ -307,7 +308,7 @@ class Gas:
         s.leer = lambda A: [np.where(ok, A.reshape(-1)[i], np.nan) for i, ok in sitios]
 
     def cuadro(s, k):
-        A = np.load(s.sal / "campos" / f"f_{k:04d}.npz")["w" if s.campo == "G" and s.dim == 2 else CLAVE[s.campo]].astype(float)
+        A = cuadros.leer(s.sal / "campos" / f"f_{k:04d}.npz")["w" if s.campo == "G" and s.dim == 2 else CLAVE[s.campo]].astype(float)
         if s.campo == "p":
             A = A / PSI if np.nanmax(A) > 5e3 else A
         return [np.where(pl & s.calma(np.nan_to_num(a, nan=-1.0)), np.nan, a).astype(np.float32) for a, pl in zip(s.leer(A), s.plk)]

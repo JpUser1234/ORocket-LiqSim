@@ -2,6 +2,7 @@
 jax==0.12.1
 numpy==2.5.5
 scipy==1.18.1
+numba==0.68.1          # las corridas sin GPU, de 8 a 20 veces más rápidas; sin él las hace JAX
 gmsh==5.0.0
 matplotlib==3.11.2
 contourpy==1.4.0

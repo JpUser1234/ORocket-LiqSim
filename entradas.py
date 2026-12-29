@@ -202,9 +202,9 @@ CFD = dict(
     pluma_largo_mm=800.0, pluma_r_mm=400.0,
     cfl=0.4,
     t_fin_2d_ms=6.0, dt_guardar_2d_ms=0.05,
-    # 3D y cuña: guardar en cada cuadro el gas de todas las celdas (≈13 bytes por celda), y no solo los cortes. Hace falta para girar el corte
+    # 3D y cuña: guardar en cada cuadro el gas de todas las celdas (≈5 bytes por celda), y no solo los cortes. Hace falta para girar el corte
     volumen_por_cuadro=True,
-    volumen_tipo="float16",      # float16: 11 bits, error relativo < 0.05 % | float32: 2.5 veces más disco
+    volumen_tipo="compacto",     # redondeado a pasos más finos que un color (combustion/cuadros.py) | "float16": 3 veces más disco | "float32": 8 veces
 )
 
 # ---------------------------------------------------------------- refrigeración (sim/refrigeracion.py)

@@ -9,6 +9,7 @@ import jax.numpy as jnp
 import cfd_general as G2
 import cfd_general_3d as G3
 import equilibrio as eq
+import compilado as CP  # noqa: E402
 import gotas as GO
 import entradas as E
 
@@ -140,6 +141,11 @@ def main():
     dk = [float((q0["m"] * (q0["g"] == j)).sum() - (Q["m"] * (Q["g"] == j)).sum()) for j in (0, 1)]
     quem = [dk[1] - float(U[5].sum()) * vc, dk[0] - float(U[6].sum()) * vc]
     dice(abs(quem[0] / gas["so"] / (quem[1] / gas["sf"]) - 1) < 1e-9, f"lo evaporado que ya no está como vapor se quemó en proporción O/F: {quem[0] / quem[1]:.6f} (O/F {gas['of']})")
+    if CP.sirve():                                                           # el gas compilado (compilado.py) y las gotas en JAX, contra todo en JAX
+        ug, qg, tg, _ = CP.con_gotas(CP.de_3d(M, gas, 0.4, 3e-4, 0.01, G3.salida_blanda(M)), S)(U0, q0, 20)
+        uj, qj, tj, _ = S["avanzar_g"](U0, q0, 20, S["B"])
+        e = max(float((jnp.abs(ug - uj).max(1) / jnp.maximum(jnp.abs(uj).max(1), 1.0)).max()), float(jnp.abs(qg["m"] - qj["m"]).max() / qj["m"].max()), abs(tg / float(tj) - 1))
+        dice(e < 1e-9, f"compilado contra JAX, con gotas: diferencia {e:.1e}")
     # cantidad de movimiento: en un solo paso, lejos de las paredes, gotas + gas
     U1, Q1 = D["paso"](U0, q0, S["prim"](U0), jnp.asarray(1e-8))
     pm = [np.asarray((U_[1:4]).sum(1)) * vc + np.asarray((Q_["m"] * Q_["v"]).sum(1)) for U_, Q_ in ((U0, q0), (U1, Q1))]

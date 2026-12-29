@@ -49,7 +49,6 @@ import pathlib
 import shutil
 import sys
 import time
-import zipfile
 
 import numpy as np
 import jax
@@ -62,6 +61,8 @@ RAIZ = AQUI.parent
 sys.path.insert(0, str(RAIZ))
 sys.path.insert(0, str(AQUI))
 import entradas as E  # noqa: E402
+import compilado as CP  # noqa: E402
+import cuadros as CU  # noqa: E402
 import gotas as GO  # noqa: E402
 from programa.trabajos import progreso  # noqa: E402
 
@@ -128,14 +129,6 @@ def contornos_al_dia(carpeta, D):
         if g:
             c.update(n=g["n"], t=g["t"], p=g.get("p", {}), c=g.get("c", c.get("c")))
     return cont
-
-
-def guardar_npz(ruta, **A):
-    """Como np.savez_compressed, con la compresión más rápida: en estos campos la lenta tarda 1.5 veces más y ahorra un 2 %."""
-    with zipfile.ZipFile(ruta, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z:
-        for k, v in A.items():
-            with z.open(k + ".npy", "w", force_zip64=True) as f:
-                np.lib.format.write_array(f, np.asanyarray(v), allow_pickle=False)
 
 
 def guardar_origen(carpeta, sal, malla):
@@ -355,6 +348,11 @@ def paredes_2d(M, carpeta):
 
 
 # ------------------------------------------------------------------------------------------- solver
+def salida_blanda(M):
+    """Cuánto jala hacia la presión ambiente la salida no reflejante, por celda recorrida: ver fantasma()."""
+    return 0.25 / max(M["nx"], M["nr"])
+
+
 def construir(M, gas, cfl, tau, Dt=0.0, liq=None):
     h, nx, nr = M["h"], M["nx"], M["nr"]
     fl = jnp.asarray(M["fl"])
@@ -435,7 +433,7 @@ def construir(M, gas, cfl, tau, Dt=0.0, liq=None):
         return jnp.where(SL >= 0, FL, jnp.where(Ss >= 0, FL + SL * (UsL - UL), jnp.where(SR > 0, FR + SR * (UsR - UR), FR)))
 
     pared = fuente_pared(mezcla, M["pared"]) if M.get("pared") is not None else None
-    kap = 0.25 * h / (max(nx, nr) * h)                    # salida no reflejante: ver fantasma()
+    kap = salida_blanda(M)                                # salida no reflejante: ver fantasma()
 
     def minmod(a, b):
         return jnp.where(a * b > 0, jnp.sign(a) * jnp.minimum(jnp.abs(a), jnp.abs(b)), 0.0)
@@ -592,7 +590,7 @@ def construir(M, gas, cfl, tau, Dt=0.0, liq=None):
             return U, P, t + dt, dt
         return jax.lax.fori_loop(0, n, cuerpo, (U, P, t, 0.0))
 
-    return dict(prim=prim, cons=cons, rhs=rhs, avanzar=avanzar, avanzar_g=avanzar_g, gotas=gotas, mezcla=mezcla, V=V, Sx=Sx, Sr=Sr, dt_de=dt_de, pared=pared)
+    return dict(prim=prim, cons=cons, rhs=jax.jit(rhs), avanzar=avanzar, avanzar_g=avanzar_g, gotas=gotas, mezcla=mezcla, V=V, Sx=Sx, Sr=Sr, dt_de=dt_de, pared=pared)
 
 
 def a_jnp(B):
@@ -842,7 +840,18 @@ def main():
     print(f"prueba de equilibrio (p uniforme, gas quieto, todo pared): residuo {res:.1e} (debe ser ~1e-11 o menos)", flush=True)
 
     U = estado_inicial(M, gas, S, a.inicial, p_ini)
+    cpu = CP.Paso2D(M, gas, a.cfl, a.tau_ms * 1e-3, a.d_turb, salida_blanda(M)) if CP.sirve() and jax.devices()[0].platform == "cpu" else None
+    if cpu:
+        print("sin GPU: el paso va compilado para el procesador (numba)", flush=True)
+    cpu_g = CP.con_gotas(cpu, S) if cpu and liq else None
+
     def avanzar(U, P, t, n):
+        if cpu_g:
+            U, P, tj, dtj = cpu_g(U, P, n)
+            return U, P, t + tj, dtj
+        if cpu:
+            U, tj, dtj = cpu.avanzar(U, n)
+            return jnp.asarray(U), None, t + tj, dtj
         return S["avanzar_g"](U, P, t, n, B) if liq else (lambda r: (r[0], None, r[1], r[2]))(S["avanzar"](U, t, n, B))
 
     if a.banco:
@@ -922,7 +931,7 @@ def main():
             extra = dict(liq=rho_l.astype(np.float32), liq_ref=float(np.asarray(U[0])[M["fl"]].mean()))
         imagenes(d, M, sal, rangos, voltear, (rho_l, extra["liq_ref"]) if liq else None)
         n = len(serie["t_ms"]) - 1
-        np.savez_compressed(sal / "campos" / f"f_{n:04d}.npz", t=t, T=np.asarray(d["T"], np.float32), p=np.asarray(d["p"], np.float32),
+        CU.guardar(sal / "campos" / f"f_{n:04d}.npz", compacto=E.CFD["volumen_tipo"] == "compacto", t=t, T=np.asarray(d["T"], np.float32), p=np.asarray(d["p"], np.float32),
                             M=np.asarray(d["M"], np.float32), Yp=np.asarray(d["Yp"], np.float32), u=np.asarray(d["u"], np.float32),
                             v=np.asarray(d["v"], np.float32), w=np.asarray(d["w"], np.float32), **extra)
         info.update(t_ms=t * 1e3, pasos=n_pasos, dt_ns=dt * 1e9, seg=round(time.time() - t0, 1), cuadros=n + 1)

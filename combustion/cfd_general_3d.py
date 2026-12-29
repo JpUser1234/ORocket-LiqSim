@@ -35,6 +35,7 @@ Cuña periódica (--cuna)
     · Lo que entra o sale se cuenta por la vuelta completa: k veces lo de la cuña.
 """
 import argparse
+import functools
 import json
 import math
 import os
@@ -50,6 +51,8 @@ import jax.numpy as jnp
 AQUI = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
 import malla_cuna as MC  # noqa: E402
+import compilado as CP  # noqa: E402
+import cuadros as CU  # noqa: E402
 import gotas as GO  # noqa: E402
 import cfd_general as G2  # noqa: E402  (activa float64, la regla del proyecto; --precision 32 es opcional)
 from cfd_general import CMAPS, CODIGO, PSI, T_AMB, contornos_al_dia, misma_reaccion, modelo_gas, parar_por_regimen, recortar  # noqa: E402
@@ -842,7 +845,7 @@ def volumenes(M):
 def gas_entero(M, d, tipo, rho_l=None, P=None, malla=False):
     """El gas de todas las celdas en un instante, para guardarlo en su cuadro (vol_*): T [K], p [kPa], Mach, velocidad [m/s] y fracciones de
     oxidante, combustible y productos (el resto es aire). Velocidad: x, y, z del CAD; en la cuña, axial, radial y de giro de cada celda.
-    p va en kPa porque float16 llega a 65504. Con líquido: vol_liq [kg/m³] y las gotas, una columna por paquete (gota_X en mm del CAD,
+    p va en kPa. Con líquido: vol_liq [kg/m³] y las gotas, una columna por paquete (gota_X en mm del CAD,
     gota_m: masa del paquete, gota_n: cuántas gotas son, gota_T, gota_v). malla: también las celdas, si la malla cambia durante la corrida."""
     N = M["N"]
     V = {"vol_" + k: (np.asarray(d[k])[:N] * (1e-3 if k == "p" else 1.0)).astype(tipo) for k in ("T", "p", "M", "u", "v", "w", "Yo", "Yf", "Yp")}
@@ -1002,6 +1005,8 @@ def pruebas(tipo):
     dice(abs(dm / ac - 1) < 0.05, f"la masa que gana el gas es la que cruza los contornos: {dm:.3e} kg contra {ac:.3e}")
     dice(bool(np.isfinite(np.asarray(U)).all()), "sin NaN")
     pruebas_cuna(tipo, gas, dice)
+    if f64 and CP.sirve():
+        pruebas_compilado(gas, dice)
     print("todas las puertas pasan" if not malas else f"{malas} puerta(s) fallan", flush=True)
     return malas
 
@@ -1098,6 +1103,66 @@ def pruebas_cuna(tipo, gas, dice):
     dice(np.array_equal(M2_["cil"]["nth"], 2 * n4) and d < (1e-9 if f64 else 1e-2), f"cuña de 180° contra la de 90° con el mismo gas: diferencia {d:.1e}")
 
 
+def pruebas_compilado(gas, dice):
+    """El paso compilado para el procesador (compilado.py) contra el de JAX: 40 pasos desde el mismo estado, con todo lo que puede haber en un contorno."""
+    import tempfile
+    tipo = jnp.float64
+
+    def compara(nom, p, S, B, U0):
+        V, tj = S["avanzar"](jnp.asarray(U0), 40, B)[:2] if U0.ndim == 2 else S["avanzar"](jnp.asarray(U0), 0.0, 40, B)[:2]
+        U, t, _ = p.avanzar(U0, 40)
+        V = np.asarray(V).reshape(NV, -1)
+        esc = np.abs(V).max(1)
+        d = float((np.abs(U.reshape(NV, -1) - V).max(1) / np.maximum(esc, 1e-3 * esc.max() if U0.ndim == 2 else 1e-3)).max())
+        dice(d < 1e-10 and abs(t / float(tj) - 1) < 1e-12, f"compilado contra JAX, {nom}: diferencia {d:.1e}")
+        malo = np.array(U0); malo.reshape(NV, -1)[4, np.flatnonzero(np.asarray(U0[0]).ravel())[7]] = np.nan
+        return not np.isfinite(p.avanzar(malo, 2)[1])
+
+    def estado(N, x):
+        W = np.stack([4 + np.sin(9 * x[0] + 3 * x[1]), 300 * np.sin(7 * x[0]) * np.cos(2 * x[1]), 90 * np.sin(11 * x[0] + x[2]), 80 * np.cos(5 * x[1] + x[2]),
+                      8e5 * (1 + 0.5 * np.sin(8 * x[0] - 4 * x[1] + 3 * x[2])), 0.3 + 0.2 * np.sin(5 * x[0] + x[1]), 0.2 + 0.1 * np.cos(6 * x[0] + x[2]), np.full(N, 0.1)])
+        return W
+
+    def pared(c, n, cm):
+        k = np.arange(len(c))
+        return dict(c=c, m=cm, n=n, A=np.full(len(c), 1e-6), D=np.full(len(c), 0.02), Tw=300.0 + k % 500, q=k % 3 > 0, roz=k % 2 > 0)
+
+    para = []
+    for cond in (0, 1, 2):
+        M = _caja((14, 11, 9), 1e-3, {(0, 0): ("in_p", dict(p0="400", T0="300", T="300", prop=0)), (1, 1): ("in_m", dict(m="0.05", T="300", prop=1)),
+                                      (0, 1): ("out", dict(p="60", T="284", cond=cond)), (2, 0): ("out", dict(p="300", T="284", cond=cond))})
+        c = np.flatnonzero(M["ijk"][:, 2] == 8)
+        M["pared"] = pared(c, np.tile([0.0, 0.0, -1.0], (len(c), 1)), c - 1)
+        S = construir(M, gas, 0.4, 3e-5, 0.01, tipo)
+        U0 = np.asarray(S["cons"](jnp.asarray(estado(M["N"], (M["ijk"] / M["n"]).T))))
+        para.append(compara(f"3D, salida tipo {cond}", CP.de_3d(M, gas, 0.4, 3e-5, 0.01, salida_blanda(M)), S, S["B"], U0))
+    nx, nr, h = 48, 18, 1e-3
+    fl, bx, br, cont = _tubo(nx, nr, h)
+    M = _cuna_de(fl, bx, br, cont, 3, h)
+    c = np.flatnonzero(M["ijk"][:, 1] == 3)
+    M["pared"] = pared(c, np.tile([0.0, -1.0, 0.0], (len(c), 1)), c)
+    S = construir(M, gas, 0.4, 3e-5, 0.01, tipo)
+    U0 = np.asarray(S["cons"](jnp.asarray(estado(M["N"], (M["ijk"] / M["n"][:3]).T))))
+    para.append(compara("cuña", CP.de_3d(M, gas, 0.4, 3e-5, 0.01, salida_blanda(M)), S, S["B"], U0))
+    ar = np.array([0] + [2 * math.pi * h * h * ((np.arange(nr) + 0.5)[None] * (bx == k)).sum() * 1e6 for k in (1, 2, 3)] + [0])
+    for nom, plano in (("2D", None), ("corte plano", dict(prof=10.0, prof_auto=10.0))):
+        if plano:                                              # en un corte plano, la primera fila siempre es sólida
+            fl[:, 0], bx[:, 0], br[:, 0], br[:, 1] = False, 0, 0, fl[:, 1]
+        with tempfile.TemporaryDirectory() as d:
+            extra = dict(plano=json.dumps(plano), r0=0.0) if plano else {}
+            np.savez(pathlib.Path(d) / "malla_2d.npz", h=h * 1e3, nx=nx, nr=nr, fluido=fl, bx=bx, br=br, area=ar, s0=0.0, contornos=json.dumps(cont),
+                     apx=np.where(bx == 2, 0.6, 1.0), apr=np.ones(br.shape), **extra)
+            M = G2.cargar(pathlib.Path(d), 2.0, T_AMB)
+        c = np.flatnonzero((fl & (np.arange(nr) == 3)).ravel())
+        M["pared"] = pared(c, np.tile([0.0, -1.0, 0.0], (len(c), 1)), c)
+        S = G2.construir(M, gas, 0.4, 3e-5, 0.01)
+        i, j = np.indices(fl.shape)
+        W = estado(fl.size, (i.ravel() / nx, j.ravel() / nr, 0 * i.ravel())).reshape(NV, nx, nr)[[0, 1, 2, 4, 5, 6, 7, 3]]
+        U0 = np.asarray(S["cons"](jnp.asarray(W))) * fl
+        para.append(compara(nom, CP.Paso2D(M, gas, 0.4, 3e-5, 0.01, G2.salida_blanda(M)), S, G2.a_jnp(M["Bc"]), U0))
+    dice(all(para), "un NaN en una celda llega al tiempo y para la corrida")
+
+
 def _tags(M):
     out = []
     for d, D in enumerate(M["dirs"]):
@@ -1119,6 +1184,11 @@ def _campo(M, v):
 
 # ------------------------------------------------------------------------------------------- corrida
 def main():
+    with CU.Escritor() as escribir:                          # al salir, también por un fallo, se termina de escribir lo pendiente
+        _main(escribir)
+
+
+def _main(escribir):
     O = E.OPERACION
     ap = argparse.ArgumentParser()
     ap.add_argument("--proyecto")
@@ -1214,7 +1284,18 @@ def main():
     if tam:
         U = jnp.asarray(CA.rellenar(U, tam["N"]), tipo)
 
+    cpu = CP.sirve() and jax.devices()[0].platform == "cpu" and a.precision == 64 and not arb
+    cpu = CP.de_3d(M, gas, a.cfl, a.tau_ms * 1e-3, a.d_turb, salida_blanda(M)) if cpu else None
+    if cpu:
+        print("sin GPU: el paso va compilado para el procesador (numba)", flush=True)
+    cpu_g = CP.con_gotas(cpu, S) if cpu and liq else None
+
     def avanzar(U, P, n):
+        if cpu_g:
+            return cpu_g(U, P, n)
+        if cpu:
+            U, tj, dtj = cpu.avanzar(U, n)
+            return jnp.asarray(U), None, tj, dtj
         return S["avanzar_g"](U, P, n, B) if liq else (lambda r: (r[0], None, r[1], r[2]))(S["avanzar"](U, n, B))
 
     if a.banco:
@@ -1285,8 +1366,31 @@ def main():
         info.update(liquido=GO.resumen(S["gotas"], liq), liquidos=gas["liquidos"])
     m_img = img >= 0
 
-    def guardar(U, P, t, pasos, dt):
+    def cuadro_a_disco(M, img, m_img, d, t, n, P, gl, txt):
+        """Lo lento de guardar un cuadro. Va en otro hilo (cuadros.Escritor); la serie se escribe al final, cuando su cuadro ya está."""
         from PIL import Image
+        cortes = {}
+        for k in ("T", "p", "M", "Yp", "u", "v", "w", *(["ut"] if "G" in rangos else [])):
+            cortes[k] = np.zeros(img.shape, np.float32)
+            cortes[k][m_img] = d[k][img[m_img]]
+        if gl:
+            cortes.update(liq=np.where(m_img, gl[0][img], 0).astype(np.float32), liq_ref=gl[1])
+        tipo_v = E.CFD["volumen_tipo"]
+        todo = gas_entero(M, d, np.dtype("float32" if tipo_v == "compacto" else tipo_v), gl and gl[0], P, bool(AD)) if a.volumen else {}
+        CU.guardar(sal / "campos" / f"f_{n:04d}.npz", compacto=tipo_v == "compacto", t=t, mascara=m_img, **cortes, **todo)
+        for k, campo in (("T", d["T"]), ("p", d["p"] / PSI), ("M", d["M"]), ("Y", d["Yp"]), *([("G", d["ut"])] if "G" in rangos else [])):
+            Image.fromarray(pintar(img, campo, rangos[k], CMAPS[k], gl), "RGBA").save(sal / f"vivo_{k}.png")
+        (sal / "serie.json.tmp").write_text(txt)
+        os.replace(sal / "serie.json.tmp", sal / "serie.json")
+
+    def estado_a_disco(M, U, t, P):
+        if AD:                                                 # el estado y la malla en que está, siempre juntos
+            np.savez(sal / "malla_tmp.npz", **CA.a_disco(M))
+            os.replace(sal / "malla_tmp.npz", sal / "malla.npz")
+        np.savez(sal / "estado_tmp.npz", U=U, t=t, n=M["n"], h=M["h"], **(dict(k=cil["k"], th0=cil["th0"]) if cil else dict(nivel=M["nivel"], base=huella) if arb else {}), **P)
+        os.replace(sal / "estado_tmp.npz", sal / "estado_final.npz")
+
+    def guardar(U, P, t, pasos, dt):
         d = {k: np.asarray(v) for k, v in diag(U, B).items()}
         md_l, F_l, rho_l = diario.anotar(P, S["prim"](U), t, serie) if liq else ({}, np.zeros(3), None)
         d["F"] = d["F"] - (F_l * [1, 0, 0] if cil else F_l)          # el motor recibe lo contrario de lo que se llevan las gotas
@@ -1310,25 +1414,14 @@ def main():
             serie["Q_pared_kW"].append(round(-float(np.asarray(qw, float).sum()) * veces / 1e3, 4))
             serie["F_roce_N"].append(round(float(abs(fz @ M["eje"][1]) if M["eje"] is not None else np.linalg.norm(fz)), 4))
         n = len(serie["t_ms"]) - 1
-        cortes = {}
-        for k, campo in (("T", "T"), ("p", "p"), ("M", "M"), ("Yp", "Yp"), ("u", "u"), ("v", "v"), ("w", "w"), *([("ut", "ut")] if "G" in rangos else [])):
-            x = np.zeros(img.shape, np.float32); x[m_img] = d[campo][img[m_img]]
-            cortes[k] = x
-        if liq:
-            cortes["liq"] = np.where(m_img, rho_l[img], 0).astype(np.float32)
-            cortes["liq_ref"] = float(np.asarray(U[0])[:M["N"]].mean())
-        gl = (rho_l, cortes["liq_ref"]) if liq else None
-        todo = gas_entero(M, d, np.dtype(E.CFD["volumen_tipo"]), rho_l, P, bool(AD)) if a.volumen else {}
-        G2.guardar_npz(sal / "campos" / f"f_{n:04d}.npz", t=t, mascara=m_img, **cortes, **todo)
-        for k, campo in (("T", d["T"]), ("p", d["p"] / PSI), ("M", d["M"]), ("Y", d["Yp"]), *([("G", d["ut"])] if "G" in rangos else [])):
-            Image.fromarray(pintar(img, campo, rangos[k], CMAPS[k], gl), "RGBA").save(sal / f"vivo_{k}.png")
         if arb:
             serie["celdas"].append(M["N"])
         if AD:
             info.update(celdas=M["N"], h_min_mm=float(M["hc"].min() * 1e3), seguir=dict(hasta_mm=a.seguir, cada=a.seguir_cada, umbral=a.seguir_umbral, cambios=cambios))
         info.update(t_ms=t * 1e3, pasos=pasos, dt_ns=dt * 1e9, seg=round(time.time() - t0, 1), cuadros=n + 1)
-        (sal / "serie.json.tmp").write_text(json.dumps(dict(info=info, serie=serie), ensure_ascii=False))
-        os.replace(sal / "serie.json.tmp", sal / "serie.json")
+        gl = (rho_l, float(np.asarray(U[0])[:M["N"]].mean())) if liq else None
+        d = {k: v.astype(np.float32) if v.ndim and v.shape[-1] >= M["N"] else v for k, v in d.items()}      # lo que se guarda; la mitad de memoria mientras espera
+        escribir(functools.partial(cuadro_a_disco, M, img, m_img, d, t, n, P, gl, json.dumps(dict(info=info, serie=serie), ensure_ascii=False)))
         md = " · ".join(f"{k} {v[-1]:+.3f}" for k, v in serie["mdot"].items())
         md += "".join(f" · p {k} {v[-1]:.1f} psi" for k, v in serie["p_entrada"].items())
         md += GO.texto(serie)
@@ -1381,13 +1474,10 @@ def main():
         if t >= t_sig - 1e-12 or t >= t_fin - 1e-12:
             guardar(U, P, t, pasos, dt)
             t_sig += dtg
-            if AD:                                             # el estado y la malla en que está, siempre juntos
-                np.savez(sal / "malla_tmp.npz", **CA.a_disco(M))
-                os.replace(sal / "malla_tmp.npz", sal / "malla.npz")
-            np.savez(sal / "estado_tmp.npz", U=np.asarray(U)[:, :M["N"]], t=t, n=M["n"], h=M["h"], **(dict(k=cil["k"], th0=cil["th0"]) if cil else dict(nivel=M["nivel"], base=huella) if arb else {}), **GO.a_disco(P))
-            os.replace(sal / "estado_tmp.npz", sal / "estado_final.npz")
+            escribir(functools.partial(estado_a_disco, M, np.asarray(U)[:, :M["N"]], t, GO.a_disco(P)))
             if parar_por_regimen(a.parar_regimen, serie, U[:, :M["N"]] if AD else U, vol_motor, info):
                 break
+    escribir.esperar()
     info["estado"] = "ok"
     (sal / "serie.json").write_text(json.dumps(dict(info=info, serie=serie), ensure_ascii=False))
     print(f"listo: {pasos} pasos en {time.time() - t0:.1f} s", flush=True)

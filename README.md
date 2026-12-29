@@ -91,8 +91,8 @@ The full manual is in [`programa/README.md`](programa/README.md) (in Spanish).
 
 | Run | Cells | Where | Time |
 |---|---|---|---|
-| 2D, h = 0.5 mm | 16 thousand | 8-core laptop | ~3.5 min per simulated ms |
-| Uniform 3D, h = 1 mm | 300 thousand | 8-core laptop | ~40 min per simulated ms |
+| 2D, h = 0.5 mm | 16 thousand | 8-core laptop, no GPU | ~45 s per simulated ms |
+| Uniform 3D, h = 1 mm | 300 thousand | 8-core laptop, no GPU | ~7 min per simulated ms |
 | Full 360° 3D, 2 ms (the one above) | 2.19 million | Modal, A100 | 17 min |
 | Uniform 3D with the Mojave Sphinx injector, 3 ms | 1.66 million | Modal, A100 | 7 min, 0.28 USD |
 | Uniform 3D with the same injector at full flow, 5 ms | 2.20 million | Modal, A100 | 24 min, 0.95 USD |
@@ -107,6 +107,7 @@ The solvers ship with tests you can run with a single command. Some of them:
 |---|---|
 | Sod shock tube against the exact solution (3D) | mean error 0.0043 |
 | Mass and energy in a closed box | constant to round-off |
+| Step compiled for the CPU (numba) against the GPU one (JAX), same start, 40 steps | equal to 14 digits |
 | Wedge against full 3D, same engine on a GPU | Pc within 1%, thrust within 0.3% |
 | Adaptive mesh against uniform | Pc within 0.6% and thrust within 3.6%, 4 times faster |
 | Heat transfer and friction on a cone against the integral by hand | −0.4% and −1.3% with h = 0.25 mm |
@@ -128,7 +129,7 @@ It is useful for comparing designs and understanding the flow. **Do not use it a
 | Folder | What is in it |
 |---|---|
 | `programa/` | the window, the local server, the STEP reader and the meshers |
-| `combustion/` | chemistry and flow solvers (2D, wedge, 3D, adaptive mesh, droplets), written in [JAX](https://github.com/jax-ml/jax) |
+| `combustion/` | chemistry and flow solvers (2D, wedge, 3D, adaptive mesh, droplets), written in [JAX](https://github.com/jax-ml/jax) for the GPU and compiled with [numba](https://numba.pydata.org) for the CPU |
 | `sim/` | wall temperature, cooling, radiation and videos |
 | `remoto/`, `colab/` | running on Modal and Google Colab |
 | `geometria/` | CAD analysis |
@@ -146,6 +147,6 @@ The interface is fully translated; the code comments and the detailed documents 
 ## Credits and license
 
 - The test engine and the reference operating data come from **Mojave Sphinx** and **HalfCatSim**, by [Half Cat Rocketry](https://www.halfcatrocketry.com), published under the GPL v3.
-- Built with [gmsh](https://gmsh.info), [JAX](https://github.com/jax-ml/jax), [ParaView](https://www.paraview.org), [three.js](https://threejs.org), [Preact](https://preactjs.com) and [Qt for Python](https://doc.qt.io/qtforpython). The licenses of everything bundled are in `programa/web/vendor/licencias/`.
+- Built with [gmsh](https://gmsh.info), [JAX](https://github.com/jax-ml/jax), [numba](https://numba.pydata.org), [ParaView](https://www.paraview.org), [three.js](https://threejs.org), [Preact](https://preactjs.com) and [Qt for Python](https://doc.qt.io/qtforpython). The licenses of everything bundled are in `programa/web/vendor/licencias/`.
 
 This project is released under the [GPL, version 3 or later](LICENSE).

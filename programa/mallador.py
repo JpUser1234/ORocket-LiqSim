@@ -530,7 +530,7 @@ def malla_3d(carpeta, estado, h):
     info = dict(tipo="3d", garganta=GA.medir(P.astype(float), tag_tri, lista, sec, lado_en), h=h, n=n.tolist(), celdas=ntot, fluido=int(fl.sum()), removidas=removidas, volumen=round(vol, 1),
                 volumen_gas=vgas, contornos=por, caras=int(len(caras)), asigna=asignacion(lista, mapa, set(nombres)), gas=huella_gas(carpeta), t=time.strftime("%Y-%m-%d %H:%M"),
                 # medido con 0.30 y 1.66 M de celdas: ~600 MB de base (Python + JAX) y 1.76 kB por celda en float64, 1.03 en float32
-                memoria_solver_mb=round(600 + int(fl.sum()) * 1.76e-3), memoria_solver_mb_32=round(600 + int(fl.sum()) * 1.03e-3))
+                memoria_solver_mb=round(600 + int(fl.sum()) * 2.1e-3), memoria_solver_mb_32=round(600 + int(fl.sum()) * 1.03e-3))
     _vista_3d(carpeta, fl, caras, lista, lo, h, info)
     (carpeta / "malla_3d.json").write_text(json.dumps(info, ensure_ascii=False))
     return info
@@ -704,7 +704,7 @@ def malla_cuna(carpeta, estado, h, k):
     N = int(fl.sum())
     info = dict(tipo="cuna", h=h, k=k, angulo=360 / k, th0=math.degrees(th0) % 360, n=[nx, nr, nt], celdas=int(nx * nth.sum()), fluido=N, removidas=removidas, desigual=round(peor, 5),
                 volumen=round(V(fl) * k, 1), volumen_gas=sec.get("volumen"), contornos=por, asigna=asignacion(lista, mapa, set(nombres)), gas=huella_gas(carpeta),
-                t=time.strftime("%Y-%m-%d %H:%M"), memoria_solver_mb=round(600 + N * 2.0e-3), memoria_solver_mb_32=round(600 + N * 1.2e-3))
+                t=time.strftime("%Y-%m-%d %H:%M"), memoria_solver_mb=round(600 + N * 2.3e-3), memoria_solver_mb_32=round(600 + N * 1.2e-3))
     _vista_cuna(carpeta, num, np.vstack(caras), lista, dict(nth=nth, s0=s0, h=h, ang=ang, th0=th0, th_ref=th_ref), info)
     (carpeta / "malla_cuna.json").write_text(json.dumps(info, ensure_ascii=False))
     return info

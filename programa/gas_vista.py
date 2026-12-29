@@ -28,6 +28,7 @@ RAIZ = pathlib.Path(__file__).resolve().parents[1]
 if str(RAIZ) not in sys.path:
     sys.path.insert(0, str(RAIZ))
 import entradas as E  # noqa: E402
+from combustion import cuadros  # noqa: E402
 
 PSI = 6894.757293168
 SAL = {"2d": "cfd", "3d": "cfd3d", "cuna": "cfdcuna"}
@@ -310,7 +311,7 @@ class Corrida:
 
     def cuadro(s, n):
         """(archivo abierto, prefijo de sus campos, malla con la que se leen, ¿entero?)."""
-        D = np.load(s.archivo(n))
+        D = cuadros.leer(s.archivo(n))
         if s.dim == "2d":
             if D["T"].shape != s.malla.fl.shape:
                 raise ValueError("esta corrida es de otra malla: vuelve a correrla para ver sus cuadros")
@@ -321,7 +322,7 @@ class Corrida:
             return D, "vol_", s.malla, True
         f = s.final()
         if f:
-            V = np.load(f)
+            V = cuadros.leer(f)
             if abs(float(V["t"]) - float(D["t"])) < 1e-12:
                 return V, "vol_", s._malla_de(n, V) if "vol_ijk" in V else s.malla, True
         if s.cortes is None:
@@ -354,7 +355,7 @@ class Corrida:
             k = s.archivo(n)
             q = getattr(s, "_comp", {})
             if n not in q and k.exists():
-                with np.load(k) as D:
+                with cuadros.leer(k) as D:
                     q[n] = (1 if "vol_T" in D else 0, float(D["t"]))
                 s._comp = q
             v = q.get(n, (0, None))
@@ -616,7 +617,7 @@ def vista(carpeta, dim):
         if dim == "2d" and c.malla.plano:
             out.update(plano=c.info["plano"], dirs=[c.malla.er.tolist(), (-c.malla.er).tolist()])
         elif dim != "2d" and not all(completos(carpeta, dim)["completos"]):
-            D = np.load(c.archivo(0))
+            D = cuadros.leer(c.archivo(0))
             q = Cortes(c.info, D["mascara"], c.malla, c.eje, c.malla if dim == "cuna" else None)
             out.update(dirs=[d.tolist() for d in q.dirs])
             if dim == "cuna":                                 # los planos guardados van cada media cuña: el múltiplo más cercano a 90°
@@ -685,7 +686,7 @@ def reconstruir(sal):
     import cfd_general as G2
     I = json.loads((sal / "serie.json").read_text())["info"]
     S, F = np.load(sal / "estado_final.npz"), sorted((sal / "campos").glob("f_*.npz"))
-    D = np.load(F[-1])
+    D = cuadros.leer(F[-1])
     if abs(float(S["t"]) - float(D["t"])) > 1e-12:
         raise SystemExit("el último cuadro no es el del estado final")
     g = G2.modelo_gas(I["of"], I["p_ini_psi"] * PSI, E.OPERACION["T_inyeccion_K"], I["reaccion"], tuple(I.get("liquidos") or (False, False)))
@@ -734,7 +735,7 @@ def reconstruir(sal):
             peor = max(peor, float(np.median(np.abs(a - b)) / max(np.abs(b).max(), 1e-30)))
     if peor > 0.01:
         raise SystemExit(f"no coincide con los cortes guardados ({100 * peor:.1f} %)")
-    G2.guardar_npz(sal / "volumen_tmp.npz", t=S["t"], **({"liq_ref": D["liq_ref"]} if "liq_ref" in D else {}), **{"vol_" + k: a if k in ("nivel", "ijk") else a.astype(np.float16) for k, a in V.items()})
+    cuadros.guardar(sal / "volumen_tmp.npz", t=S["t"], **({"liq_ref": D["liq_ref"]} if "liq_ref" in D else {}), **{"vol_" + k: a if k in ("nivel", "ijk") else a.astype(np.float32) for k, a in V.items()})
     (sal / "volumen_tmp.npz").replace(sal / "volumen_final.npz")
     print(f"volumen_final.npz: {len(r):,} celdas · mediana de la diferencia con los cortes {100 * peor:.3f} %")
 

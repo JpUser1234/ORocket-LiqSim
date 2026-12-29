@@ -303,7 +303,7 @@ cd combustion && ~/.venvs/heat/bin/python cfd_axi.py --of 2.6 --t-fin-ms 8 --sal
 - `modelo_gas` para cualquier preset contra la versión anterior, solo E85, a O/F 2 y 2.6: diferencias ≤ 7·10⁻¹⁰.
 
 ### 11.3 Costes (CPU, 8 núcleos, float64)
-- 388 × 75 celdas (16.5 k de gas, h 0.5 mm): 15 ms por paso y Δt ≈ 70 ns, o sea ~3.5 min por ms simulado.
+- 388 × 75 celdas (16.5 k de gas, h 0.5 mm): 15 ms por paso y Δt ≈ 70 ns, o sea ~3.5 min por ms simulado. Con el paso compilado (§19), ~45 s.
 - Los fantasmas se calculan solo en las caras de contorno y HLLC solo en las caras activas. Antes de eso eran 40 ms por paso.
 - XLA en CPU casi no reparte los bucles fusionados entre núcleos: con 1 núcleo tarda solo 1.9 veces más que con 8.
 
@@ -335,7 +335,7 @@ cd combustion && ~/.venvs/heat/bin/python cfd_axi.py --of 2.6 --t-fin-ms 8 --sal
 - **Sin comprobar:** el régimen (0.1 ms es todavía el transitorio de arranque), la convergencia con h en 3D y un inyector no axisimétrico real.
 
 ### 12.3 Costes (CPU, 8 núcleos, h = 1 mm, 304 mil celdas)
-- float32: 0.16 s por paso, Δt ≈ 117 ns, ~22 min por ms simulado. float64: 0.29 s por paso, ~41 min por ms.
+- float32: 0.16 s por paso, Δt ≈ 117 ns, ~22 min por ms simulado. float64: 0.29 s por paso, ~41 min por ms. Con el paso compilado (§19), 0.044 s y ~7 min.
 - El coste va como 1/h⁴: con h = 0.5 mm serían ~16 veces más (~6 h por ms, estimado, no medido).
 - Memoria medida (máximo del proceso): 1.0 GB con 0.30 M de celdas y 3.4 GB con 1.66 M en float64; 0.8 y 2.2 GB en float32. O sea ~0.6 GB de base más 1.76 kB por celda (1.03 en float32). La estimación anterior, de 0.5 kB por celda, se quedaba muy corta.
 
@@ -513,3 +513,33 @@ cd combustion && ~/.venvs/heat/bin/python cfd_axi.py --of 2.6 --t-fin-ms 8 --sal
 3. **Con líquido hacen falta más de 10 ms.** Con 0.63 kg/s de gotas la cámara cae a 24 psi a los 3.2 ms y a los 5 ms solo va por 35: primero hay que evaporar.
 4. **D_t manda en cuánto se quema.** Con 0.01 m²/s casi todo es lo que resuelve la malla; un chorro redondo libre tiene ν_t ≈ 0.016·√(J/ρ) (Schlichting, con J el flujo de momento), que aquí pasa de 0.1. Con 0.05 la cámara queda ~25 % más alta que con 0.01 en pruebas de 2 mm.
 5. **Bajar los cuadros tarda más que calcularlos** si la conexión es lenta. No cuesta: la GPU se suelta al terminar. Las gráficas en vivo no esperan a los cuadros; la serie local solo cuenta los que ya llegaron.
+
+## 19. Corridas más rápidas y cuadros más chicos — 2026-12-28
+
+### 19.1 Qué cambió
+- **Sin GPU, el paso va compilado** (`compilado.py`, numba) en 2D, cuña y 3D uniforme, con o sin gotas (las gotas siguen en JAX). La malla adaptativa y la GPU siguen en JAX. `MOTOR_JAX=1` obliga a usar JAX.
+- **Los cuadros van redondeados y por diferencias** (`cuadros.py`).
+- **Guardar va en otro hilo** (3D y cuña): mientras se comprime un cuadro, la GPU sigue. En la corrida de §18, 1415 s de los que solo 1204 s fueron pasos (48 167 × 0.025), ese 15 % era la GPU esperando al disco. Lo que se gana en Modal está calculado, no medido.
+
+### 19.2 Medido (laptop de 8 núcleos, float64, el mismo día)
+| Caso | Celdas | JAX | Compilado |
+|---|---|---|---|
+| 2D | 16 mil | 25.7 ms por paso | 2.4 ms |
+| 2D, corte plano | 91 mil | 317 ms | 12 ms |
+| 3D uniforme | 305 mil | 338 ms | 44 ms |
+| 3D uniforme | 2.2 millones | 2650 ms | 180 a 250 ms, según lo caliente que esté el procesador |
+| 3D con gotas | 37 mil | 45 ms | 16 ms |
+
+- Memoria: 5.2 GB de pico con 2.2 millones de celdas, contra 4.7. O sea 0.6 GB más 2.1 kB por celda.
+- Un cuadro de 2.2 millones de celdas: de 34 a 11 MB. En el visor, ningún color cambia más de 1 nivel de 255.
+
+### 19.3 Comprobaciones
+- 40 pasos desde el mismo estado, con los cuatro tipos de contorno, las tres salidas, roce y calor de pared, cuña, 2D con anillos parciales y corte plano: diferencia ≤ 7·10⁻¹⁵ (`cfd_general_3d.py --pruebas`).
+- Con gotas, iguales hasta ~30 pasos; después se separan (10⁻³ a los 100). No es un error: JAX contra sí mismo, con el arranque movido 10⁻¹⁵, se separa lo mismo. Un redondeo decide en qué celda cae una gota, y desde ahí todo cambia. Los globales (Pc, ṁ, empuje) no lo notan.
+
+### 19.4 Lecciones
+1. **En un procesador manda la memoria, no las cuentas.** JAX escribe cada resultado intermedio de toda la malla: el flujo HLLC solo costaba 360 ciclos por cara, y 79 si se suma todo a una salida, con las mismas cuentas. Resolver cada cara de una vez es lo que da el salto.
+2. **Las celdas en ladrillos de 16×16×16 y cada variable en su fila de 256 caras.** Lo primero hace que las vecinas estén en la caché; lo segundo deja al compilador hacer cuatro caras a la vez (26 → 12 ns por cara), siempre que las filas estén en un solo vector: con un arreglo por variable no puede descartar que se pisen, y no lo hace.
+3. **Un `max` puede tragarse un NaN.** El 2D detecta que divergió porque el NaN llega al Δt. En el compilado hay que propagarlo a mano; hay una puerta para eso.
+4. **El paso de redondeo se elige contra la escala de color más estrecha**, no contra el valor típico: 0.25 m/s sobraba para la velocidad del chorro y movía 3 niveles el giro, que se pinta de −50 a 50 m/s. Con 0.1 es 1.
+5. **Dos físicas escritas dos veces se separan solas.** Si se toca `fisica()` o `fantasma()`, hay que tocar `compilado.py`; la puerta de comparación falla si se olvida.

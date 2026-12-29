@@ -34,6 +34,7 @@ from programa.trabajos import Gestor, PY  # noqa: E402
 from remoto.paquete import CASOS, clave as clave_dim, opciones_solver  # noqa: E402
 from remoto.colab_general import armar as armar_cuaderno, traer as traer_resultados  # noqa: E402
 from programa import gas_vista, idioma, termico_vista  # noqa: E402
+from combustion import cuadros  # noqa: E402
 import entradas as ENTRADAS  # noqa: E402
 from entradas import REMOTO  # noqa: E402
 
@@ -513,8 +514,8 @@ def _comprobar_cfd(p, q, remoto=False):
     motivo = _malla_vieja(p, dim)
     if motivo:
         raise ValueError(f"{motivo}: vuelve a mallar {en} antes de correr")
-    if dim != "2d" and q.get("volumen", True) and not q.get("banco"):       # ≈13 bytes por celda y cuadro (cfd_general_3d.gas_entero)
-        gb = 13.5e-9 * json.loads((p.carpeta / f"malla_{dim}.json").read_text())["fluido"] * (float(q.get("t_fin_ms", 1)) / max(float(q.get("dt_guardar_ms", 0.025)), 1e-6) + 1)
+    if dim != "2d" and q.get("volumen", True) and not q.get("banco"):       # ≈5 bytes por celda y cuadro (combustion/cuadros.py); con margen
+        gb = 6e-9 * json.loads((p.carpeta / f"malla_{dim}.json").read_text())["fluido"] * (float(q.get("t_fin_ms", 1)) / max(float(q.get("dt_guardar_ms", 0.025)), 1e-6) + 1)
         libre = shutil.disk_usage(p.carpeta).free / 1e9
         if gb > 0.9 * libre:
             raise ValueError(f"guardar el volumen de cada cuadro ocuparía hasta {gb:.0f} GB y en el disco quedan {libre:.0f}: guarda cuadros menos seguido o elige «Solo los cortes»")
@@ -748,7 +749,7 @@ def png_cuadro(n, campo, dim="2d"):
     p = proyecto()
     sal, d3 = p.carpeta / CASOS[dim]["sal"], dim != "2d"
     info = json.loads((sal / "serie.json").read_text())["info"]
-    D = np.load(sal / "campos" / f"f_{int(n):04d}.npz")
+    D = cuadros.leer(sal / "campos" / f"f_{int(n):04d}.npz")
     if d3:
         fl = D["mascara"]
     else:                                       # la malla con la que se corrió; las corridas viejas no traen copia
