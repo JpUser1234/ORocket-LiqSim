@@ -5,7 +5,7 @@
 Qué resuelve
     Euler compresible en (x, r) por radián, volúmenes finitos sobre celdas cuadradas de lado h. Solo cuentan las
     celdas de gas; las caras entre una celda de gas y una que no lo es son contorno y toman la condición del grupo.
-    Cinco especies "congeladas" (cp y R constantes cada una): vapor de oxidante, vapor de combustible, aire y
+    Cuatro especies "congeladas" (cp y R constantes cada una): vapor de oxidante, vapor de combustible, aire y
     productos (el resto). La reacción está limitada por la mezcla:
         ω = ρ · min(Y_ox / s_ox, Y_comb / s_comb) / τ,     s_ox = OF/(1+OF), s_comb = 1/(1+OF)
     o sea: en un tiempo τ se quema todo lo que encuentra pareja en la proporción O/F. La energía química va dentro

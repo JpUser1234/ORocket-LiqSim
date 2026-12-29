@@ -138,6 +138,7 @@ Sirve para comparar diseños y entender el flujo. **No lo uses como única base 
 
 Documentos:
 
+- [`documentos/ARCHITECTURE.md`](documentos/ARCHITECTURE.md): cómo funciona el código por dentro, cómo ampliarlo y cómo tener una copia privada (en inglés).
 - [`programa/README.md`](programa/README.md): manual del programa y lo que falta por hacer.
 - [`programa/ECUACIONES.md`](programa/ECUACIONES.md): de dónde sale cada ecuación.
 - [`combustion/README.md`](combustion/README.md): la física y el método numérico.

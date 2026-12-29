@@ -9,8 +9,9 @@ Por qué no basta con un zip: los últimos dígitos de un número son ruido, y e
 Queda en unos 5 bytes por celda y cuadro (nueve campos), contra 15 en float16.
 
     D = cuadros.leer("campos/f_0010.npz"); T = D["vol_T"]            # igual con los cuadros de antes
-    python combustion/cuadros.py --compactar CARPETA_DE_LA_CORRIDA   # pasa a este formato los cuadros de una corrida vieja
+    python combustion/cuadros.py --compactar proyectos/MOTOR/cfd3d   # pasa a este formato los cuadros de una corrida vieja (o de varias)
 """
+import os
 import pathlib
 import queue
 import sys
@@ -157,7 +158,7 @@ def compactar(sal):
     for i, f in enumerate(F):
         antes += f.stat().st_size
         with leer(f) as D:
-            if "vol_T" in D and "vol_T" in D.D.files:
+            if "T" in D.D.files or "vol_T" in D.D.files:       # con el nombre tal cual: sin empacar
                 tmp = f.with_suffix(".tmp")
                 guardar(tmp, **{k: D[k] for k in D})
                 with leer(tmp) as N:                           # se comprueba antes de tocar el original
@@ -167,13 +168,17 @@ def compactar(sal):
                         if a.shape != b.shape or not (np.abs(a - b) <= tol).all():
                             tmp.unlink()
                             raise SystemExit(f"{f.name}: {k} no se recupera igual; ese cuadro se queda como estaba")
+                e = f.stat()
+                os.utime(tmp, ns=(e.st_atime_ns, e.st_mtime_ns))   # la corrida sigue siendo de cuando se hizo
                 tmp.replace(f)
         despues += f.stat().st_size
-        print(f"{i + 1}/{len(F)} · {antes / 1e6:.0f} → {despues / 1e6:.0f} MB", flush=True)
+        if (i + 1) % 25 == 0 or i + 1 == len(F):
+            print(f"{sal}: {i + 1}/{len(F)} · {antes / 1e6:.0f} → {despues / 1e6:.0f} MB", flush=True)
     return antes, despues
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3 or sys.argv[1] != "--compactar":
+    if len(sys.argv) < 3 or sys.argv[1] != "--compactar":
         raise SystemExit(__doc__)
-    compactar(sys.argv[2])
+    for carpeta in sys.argv[2:]:
+        compactar(carpeta)

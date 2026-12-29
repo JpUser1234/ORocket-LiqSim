@@ -372,7 +372,7 @@ Despejando, **δ ~ √(α t)**, con α = k/(ρ c_p) ≈ 4.6·10⁻⁶ m²/s. Par
 
 **Para volver a correr todo:**
 ```bash
-cd ~/Programs/simulaciones-calor/"Motor  2200K"
+cd ORocket-LiqSim
 ~/.venvs/heat/bin/python sim/pared_camara_1d.py     # ~15 s
 ~/.venvs/heat/bin/python sim/camara_tobera_2d.py    # ~1 min
 ~/.venvs/heat/bin/python sim/graficar_2d.py

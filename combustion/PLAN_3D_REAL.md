@@ -57,7 +57,7 @@ Es la misma función `cfd_cuna.construir`, con Θ = 2π y dos opciones nuevas. C
 
 ## 5. Corrida prevista en la laptop (al final se hizo en Modal)
 ```bash
-cd ~/Programs/simulaciones-calor/"Motor  2200K/combustion"
+cd combustion        # desde la carpeta del proyecto
 P=~/.venvs/heat/bin/python
 $P cfd_3d.py --pruebas --nt 48                    # puertas (~5 min)
 $P cfd_3d.py --banco 10 --nt 48                   # coste real con la CPU libre (~3 min)

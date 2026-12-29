@@ -61,7 +61,7 @@ El paso de tiempo lo fijan las celdas más pequeñas, que están en la garganta 
 ## 2. Cómo correr
 
 ```bash
-cd ~/Programs/simulaciones-calor/"Motor  2200K"/combustion
+cd combustion        # desde la carpeta del proyecto
 # 1) cámara + tobera hasta régimen (~12 min)
 ~/.venvs/heat/bin/python cfd_axi.py --t-fin-ms 8
 # 2) chorro, arrancando con el interior en régimen (~70 min)
@@ -202,7 +202,7 @@ Dentro de la corrida larga (puerta 5): ṁ, F y Pc iguales al 2D; Mach en el cam
 
 ### 8.5 Cómo correr
 ```bash
-cd ~/Programs/simulaciones-calor/"Motor  2200K/combustion"
+cd combustion        # desde la carpeta del proyecto
 P=~/.venvs/heat/bin/python
 $P cfd_cuna.py --pruebas --nt 4 --jm 6                  # puertas (~2 min)
 $P cfd_cuna.py --banco 20 --theta-deg 30 --nt 8 --jm 10 # coste (~1 min)
@@ -256,7 +256,7 @@ pvbatch sim/render_3d.py --prueba && pvbatch sim/render_3d.py   # renders/3D/vid
 ## 10. Corrida 2D a Tc = 2200 K (2026-12-25)
 
 **Por qué O/F = 2.6.**
-- La carpeta del proyecto se llama "Motor 2200K" por el supuesto inicial del térmico.
+- El proyecto se llamaba "Motor 2200K" por el supuesto inicial del térmico.
 - Con E85/N₂O a 255 psi, la O/F que da esa T en el equilibrio es 2.6. Tabla de Tc contra O/F con el mismo equilibrio:
 
 | O/F | 2.0 | 2.2 | 2.4 | 2.5 | 2.6 | 2.8 | 3.0 | 4.0 |
@@ -532,6 +532,7 @@ cd combustion && ~/.venvs/heat/bin/python cfd_axi.py --of 2.6 --t-fin-ms 8 --sal
 
 - Memoria: 5.2 GB de pico con 2.2 millones de celdas, contra 4.7. O sea 0.6 GB más 2.1 kB por celda.
 - Un cuadro de 2.2 millones de celdas: de 34 a 11 MB. En el visor, ningún color cambia más de 1 nivel de 255.
+- Convertir ocho corridas viejas (1233 cuadros, 2D y 3D, con y sin gotas): de 4.5 a 1.4 GB. En las imágenes de cortes, un color cambia a lo sumo 5 niveles de 255: entre dos tonos vecinos del mapa puede haber varios.
 
 ### 19.3 Comprobaciones
 - 40 pasos desde el mismo estado, con los cuatro tipos de contorno, las tres salidas, roce y calor de pared, cuña, 2D con anillos parciales y corte plano: diferencia ≤ 7·10⁻¹⁵ (`cfd_general_3d.py --pruebas`).

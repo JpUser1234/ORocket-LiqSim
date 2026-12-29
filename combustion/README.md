@@ -196,7 +196,7 @@ El 0.6 de HalfCatSim es un ajuste empírico típico de motores amateur, pero en 
 
 **Cómo correr:**
 ```bash
-cd ~/Programs/simulaciones-calor/"Motor  2200K"/combustion
+cd combustion        # desde la carpeta del proyecto
 ~/.venvs/heat/bin/python equilibrio.py            # ~1 min
 ~/.venvs/heat/bin/python cfd_axi.py --t-fin-ms 8  # ~12 min
 ~/.venvs/heat/bin/python graficar_cfd.py --video

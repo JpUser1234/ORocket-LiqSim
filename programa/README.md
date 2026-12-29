@@ -7,7 +7,7 @@ mandar a Modal o a Colab.
 ## Cómo abrirlo
 
 ```bash
-cd "Motor  2200K"
+cd ORocket-LiqSim
 ./programa/iniciar.sh                 # abre la ventana
 ./programa/iniciar.sh --menu          # una vez: añade "Motor CFD" ("Engine CFD" en inglés) al menú de aplicaciones
 ./programa/iniciar.sh --navegador     # en el navegador (http://127.0.0.1:8765)
@@ -404,12 +404,14 @@ color de la pantalla (1 K, Mach 0.002, 0.1 m/s, 1/1024 de fracción; la presión
 de al lado, y el zip hace el resto. Un cuadro de 2.2 millones de celdas pasa de 34 a 11 MB. El estado para continuar (`estado_final.npz`) va sin redondear.
 
 - **Leerlos desde Python:** `cuadros.leer("campos/f_0010.npz")["vol_T"]`. Abre también los cuadros de antes. Con `np.load` a secas se ven los trozos, no los campos.
-- **Una corrida vieja** se pasa a este formato con `python combustion/cuadros.py --compactar CARPETA/cfd3d`. Comprueba cada cuadro antes de sustituirlo. Lo redondeado no se recupera.
+- **Una corrida vieja**, 2D o 3D, se pasa a este formato con `python combustion/cuadros.py --compactar proyectos/MOTOR/cfd3d` (admite varias carpetas). Comprueba cada cuadro antes de sustituirlo y, si se corta, basta con repetirlo. Lo redondeado no se recupera.
 - **Sin redondear:** `CFD["volumen_tipo"]` en `entradas.py`: `"float16"` (3 veces más grande) o `"float32"` (8 veces).
 
 En la carpeta del programa: `preferencias.json` (el idioma) y `reacciones_usuario.json` (tus reacciones). Ninguno se sube al repositorio.
 
 ## Piezas
+
+Cómo encajan, qué hace el solver por dentro y qué hay que cambiar a la vez al añadir algo: [`documentos/ARCHITECTURE.md`](../documentos/ARCHITECTURE.md) (en inglés).
 
 | Archivo | Papel |
 |---|---|
@@ -463,7 +465,7 @@ Si falta una traducción, sale el español; no se rompe nada.
 
 | Qué | Estado | Mientras tanto |
 |---|---|---|
-| **Manuales en inglés** | la interfaz y el README de la portada ya están; `ECUACIONES.md` también (`EQUATIONS.md`); este manual y los de `combustion/` siguen en español | — |
+| **Manuales en inglés** | ya están la interfaz, el README de la portada, las ecuaciones (`EQUATIONS.md`) y la guía del código (`documentos/ARCHITECTURE.md`); este manual y los de `combustion/` siguen en español | — |
 | **Primera corrida real en Colab** | probado solo simulado | Modal o local |
 | **Crisis de ebullición** en los canales | solo avisa de que la pared pasa la temperatura de ebullición | subir caudal o presión hasta que no salga el aviso |
 | **CFD del líquido refrigerante** | el líquido se calcula como una corriente media por sección | para repartos entre canales, un canal por corrida |

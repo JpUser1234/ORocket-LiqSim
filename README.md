@@ -136,8 +136,9 @@ It is useful for comparing designs and understanding the flow. **Do not use it a
 | `cad/demo/` | test engines |
 | `entradas.py` | propellants, materials and default values, all in one file |
 
-The interface is fully translated; the code comments and the detailed documents below are in Spanish:
+The interface is fully translated; the code comments and most of the detailed documents below are in Spanish:
 
+- [`documentos/ARCHITECTURE.md`](documentos/ARCHITECTURE.md): how the code works inside, how to extend it and how to keep a private copy (in English).
 - [`programa/README.md`](programa/README.md): the program's manual and what is left to do.
 - [`programa/EQUATIONS.md`](programa/EQUATIONS.md): where each equation comes from (in English).
 - [`combustion/README.md`](combustion/README.md): the physics and the numerical method.
