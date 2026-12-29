@@ -7,6 +7,7 @@ import json
 import os
 import pathlib
 import queue
+import shutil
 import subprocess
 import sys
 import threading
@@ -48,6 +49,13 @@ def archivos(carpeta, dim, continuar=False):
     return out
 
 
+def poner_superficie(carpeta, sal):
+    """La superficie del gas no viaja: al traer los resultados se copia la del proyecto, que es de la que salió la malla."""
+    f = pathlib.Path(carpeta) / "gas_superficie.npz"
+    if f.exists() and not (sal / f.name).exists():
+        shutil.copyfile(f, sal / f.name)
+
+
 def opciones_solver(o, continuar=False, t_fin_ms=None):
     """Argumentos de cfd_general(_3d).py a partir de las opciones de la interfaz."""
     cmd = []
@@ -67,6 +75,8 @@ def opciones_solver(o, continuar=False, t_fin_ms=None):
         cmd += ["--seguir", str(float(o["seguir"]))]
     if k != "2d" and str(o.get("precision", "64")) == "32":
         cmd += ["--precision", "32"]
+    if k != "2d" and o.get("volumen") is not None:
+        cmd += ["--volumen", str(int(bool(o["volumen"])))]
     if continuar:
         cmd += ["--continuar"]
     return cmd

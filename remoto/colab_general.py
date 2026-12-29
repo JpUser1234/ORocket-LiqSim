@@ -13,6 +13,7 @@ import io
 import json
 import pathlib
 import re
+import shutil
 import sys
 import zipfile
 
@@ -152,10 +153,10 @@ PERMITIDO = re.compile(r"^(cfd3d|cfdcuna|cfd)/(serie\.json|estado_final\.npz|mal
 
 
 def traer(carpeta, datos):
-    """Pone en el proyecto el zip que descargó el cuaderno. Solo acepta los archivos que escribe el solver."""
+    """Pone en el proyecto el zip que descargó el cuaderno (su ruta o sus bytes). Solo acepta los archivos que escribe el solver."""
     carpeta = pathlib.Path(carpeta).resolve()
     try:
-        z = zipfile.ZipFile(io.BytesIO(datos))
+        z = zipfile.ZipFile(io.BytesIO(datos) if isinstance(datos, bytes) else datos)
     except zipfile.BadZipFile:
         raise ValueError("ese archivo no es un .zip de resultados")
     L = [n for n in z.namelist() if PERMITIDO.match(n)]
@@ -178,10 +179,12 @@ def traer(carpeta, datos):
     (sal / "campos").mkdir(parents=True, exist_ok=True)
     for f in (sal / "campos").glob("*.npz"):
         f.unlink()
-    for x in ("estado_final.npz", "malla.npz", "gas_seccion.json"):
+    for x in ("estado_final.npz", "malla.npz", "gas_seccion.json", "gas_superficie.npz", "volumen_final.npz", "volumen_final.error"):
         (sal / x).unlink(missing_ok=True)
     for x in L:
-        (carpeta / x).write_bytes(z.read(x))
+        with z.open(x) as a, open(carpeta / x, "wb") as b:
+            shutil.copyfileobj(a, b, 1 << 20)
+    P.poner_superficie(carpeta, sal)
     return dict(dim=dim, cuadros=n, t_ms=S["serie"]["t_ms"][-1])
 
 

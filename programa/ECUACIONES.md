@@ -1,5 +1,7 @@
 # De dónde sale cada ecuación
 
+[English](EQUATIONS.md) · **Español**
+
 El programa no explica física en pantalla: sus «?» solo dicen qué poner en cada campo. Aquí está el porqué de cada relación que usa. El detalle numérico (esquema, bordes, comprobaciones) está en [`combustion/README.md`](../combustion/README.md).
 
 ## Entradas
@@ -63,6 +65,18 @@ El programa no explica física en pantalla: sus «?» solo dicen qué poner en c
 **3D uniforme.** Un rayo por columna cuenta cuántas veces cruza la superficie del gas; con un número impar, la celda está dentro. Son V/h³ celdas.
 
 **3D adaptativa.** Desde cada pared se tira un rayo hasta la de enfrente; ese ancho entre las celdas pedidas es el lado de la celda ahí. Al alejarse, el lado se duplica cada 4 celdas o más, y dos vecinas difieren a lo más en un tamaño. El flujo entre una gruesa y sus 4 finas se calcula en las caras finas, así que la masa se conserva. Si la malla sigue al flujo, cada 100 pasos parte las celdas donde el salto a la vecina pasa de 12 %; partir reparte lo que había y juntar promedia, y la masa y la energía no cambian.
+
+## El gas en 3D
+
+**De un punto del CAD a una celda.** En 2D el motor es un cuerpo de revolución, así que todo lo que está a la misma distancia a lo largo del eje y desde el eje vale lo mismo. Un punto x está en s = (x − o)·a sobre el eje, y lo que queda al quitar esa parte es su radio, r = |x − o − s·a|: su valor es el de la celda (s, r). En la cuña el flujo se repite cada 360°/k, así que antes se gira el punto hasta que cae dentro de la rebanada.
+
+**Giro.** La velocidad alrededor del eje es la parte de v que va por t = a × r̂, la dirección perpendicular al eje y al radio: u_θ = v·t.
+
+**Temperatura, presión y Mach a partir de lo que conserva el solver.** El solver lleva masa, cantidad de movimiento, energía y masa de cada especie por unidad de volumen. La energía total E es térmica + cinética + química, así que la térmica es e = E − ½ρv² − ρ(Y_ox + Y_comb)·q. En un gas ideal e = ρ·c_v·T y p = ρ·R·T, con c_v = R/(γ − 1): al dividir una entre otra queda p = (γ − 1)·e. De p sale T = p/(ρ·R), y el Mach es v entre la velocidad del sonido, √(γp/ρ).
+
+**Transparencia del gas en volumen.** En un tramo ds, el gas tapa una parte de la luz proporcional a lo que hay: dI = −κ·I·ds. Separando variables, dI/I = −κ·ds, e integrando, I = I₀·e^(−∫κ ds) (ley de Beer–Lambert). Un tramo de largo ds deja pasar e^(−κ·ds), así que tapa α = 1 − e^(−κ·ds) de lo que tiene detrás. Cada línea de visión suma color de delante hacia atrás: C += (1 − A)·α·c y A += (1 − A)·α, donde 1 − A es la luz que aún pasa.
+
+**Qué se ve transparente.** κ = κ₀·v, con v entre 0 y 1. Con d = lo que el valor se aparta de la calma, d₀ el umbral bajo el que no se ve nada y t = (d − d₀)/(d₁ − d₀): v = 3t² − 2t³. Es la cúbica que cumple v(0) = 0, v(1) = 1 y v′(0) = v′(1) = 0, y por eso no se nota un borde. κ₀ = 3/D, con D el ancho de la salida: una columna así de ancha y del todo visible deja pasar e⁻³ = 5 %. Esto es solo dibujo: no es la radiación del gas.
 
 ## Pared y refrigeración
 

@@ -20,7 +20,7 @@ IGUALES = set("mm ms psi GB MB kB min USD kg cm nm rad ns kJ kW MW cm³ mm² kg/
               "MW_productos Isp Leckner cos sen msh vtu mp4 step in out nuevo pip install modal setup PLANO θ".split())
 PY = ("programa/servidor.py programa/iniciar.py programa/ventana.py programa/idioma.py programa/geom.py programa/mallador.py programa/mallador_arbol.py programa/obrero.py remoto/modal_general.py "
       "remoto/colab_general.py remoto/paquete.py sim/render_general.py sim/postpro_videos.py sim/termico_general.py sim/refrigeracion.py combustion/cfd_general.py "
-      "combustion/cfd_general_3d.py combustion/cfd_arbol.py combustion/gotas.py").split()
+      "combustion/cfd_general_3d.py combustion/cfd_arbol.py combustion/gotas.py programa/gas_vista.py").split()
 LETRA = re.compile(r"[^\W\d_]{2,}")
 
 

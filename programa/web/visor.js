@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 
-const dec = (b64, Tipo) => {
+export const dec = (b64, Tipo) => {
   if (!b64) return new Tipo(0);
   const s = atob(b64); const u = new Uint8Array(s.length);
   for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
@@ -54,10 +54,12 @@ export class Visor {
     const loop = () => {
       this._raf = requestAnimationFrame(loop);
       if (this.controls.update()) this._sucio = true;
-      if (this._sucio) { this._sucio = false; this.renderer.render(this.scene, this.camera); this._ponerRotulos(); }
+      if (this._sucio) { this._sucio = false; this._dibujar(); this._ponerRotulos(); }
     };
     loop();
   }
+
+  _dibujar() { this.renderer.render(this.scene, this.camera); }
 
   ajustarTam() {
     this._sucio = true;
@@ -146,8 +148,8 @@ export class Visor {
   // Relleno del corte. Un rayo que sale de la cámara y entra en una superficie cerrada tiene que salir de ella; si el
   // plano quitó la entrada, sobra una cara trasera. Se cuentan por píxel en el stencil (+1 trasera, −1 delantera): donde
   // el saldo no es cero, el plano pasa por dentro del material y ahí se pinta.
-  _relleno(g, orden, textura) {
-    const base = { depthWrite: false, depthTest: false, colorWrite: false, stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc, clippingPlanes: [this.plano] };
+  _relleno(g, orden, textura, plano = this.plano) {
+    const base = { depthWrite: false, depthTest: false, colorWrite: false, stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc, clippingPlanes: [plano] };
     const conteo = new THREE.Group();
     for (const [side, op] of [[THREE.BackSide, THREE.IncrementWrapStencilOp], [THREE.FrontSide, THREE.DecrementWrapStencilOp]]) {
       const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ ...base, side, stencilFail: op, stencilZFail: op, stencilZPass: op }));
@@ -212,9 +214,9 @@ export class Visor {
   _quitar(k) {
     const c = this.capas[k];
     if (!c) return;
-    this.raiz.remove(c.grp); this.scene.remove(c.tapon.hoja);
+    this.raiz.remove(c.grp);
     c.g.dispose(); c.gv.dispose(); if (c.lin) c.lin.geometry.dispose();
-    c.tapon.hoja.geometry.dispose(); if (c.tapon.hoja.material.map) c.tapon.hoja.material.map.dispose(); c.tapon.hoja.material.dispose();
+    for (const t of [c.tapon, c.tapon2]) if (t) { this.scene.remove(t.hoja); t.hoja.geometry.dispose(); if (t.hoja.material.map) t.hoja.material.map.dispose(); t.hoja.material.dispose(); }
     this.capas[k] = null;
   }
 
@@ -394,7 +396,7 @@ export class Visor {
     const v = new THREE.Vector3(...(dirs[nombre] || dirs.iso)).normalize();
     const der = new THREE.Vector3(0, 1, 0).cross(v).normalize(), arr = v.clone().cross(der);
     const P = [], M = this.raiz.matrix, q = new THREE.Vector3(), caja = new THREE.Box3();
-    for (const c of [...Object.values(this.capas), this.term]) {
+    for (const c of this._aEncuadrar()) {
       if (!c || !c.grp.visible) continue;
       const a = c.g.getAttribute('position').array, paso = 3 * Math.max(1, Math.floor(a.length / 3 / 20000));
       for (let i = 0; i + 2 < a.length; i += paso) { q.fromArray(a, i).applyMatrix4(M); caja.expandByPoint(q); P.push(q.x, q.y, q.z); }
@@ -407,6 +409,7 @@ export class Visor {
     this.camera.near = d / 200; this.camera.far = d * 20; this.camera.updateProjectionMatrix();
     this.controls.target.copy(c); this.controls.update(); this._sucio = true;
   }
+  _aEncuadrar() { return [...Object.values(this.capas), this.term]; }
   _reencuadrar() { if (!this._movida && this._ult) this.vista(this._ult); }      // si el usuario ya movió la cámara, no se toca
 
   // ------------------------------------------------------------------ rótulos (HTML encima del lienzo)

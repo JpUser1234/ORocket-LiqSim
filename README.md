@@ -16,6 +16,7 @@
 - **Solves compressible flow with combustion**, with propellants injected as gas or as evaporating droplets, swirl, turbulent mixing, and walls with heat transfer and friction.
 - **Computes the chemistry**: equilibrium composition, chamber temperature, c\* and Isp for E85, ethanol, Jet-A, LH₂ and any mixture you define.
 - **Heats the wall**: metal temperature over time, gas radiation, melting, and liquid-cooled channels.
+- **Shows the results on the engine itself**: rotate it, cut it anywhere, see the plume in 3D and play temperature, pressure, Mach number, swirl or products over time.
 - **Renders 3D videos** of the gas and the wall.
 - **Runs wherever you like**: on your CPU, on Google Colab, or on a Modal GPU with a spending cap you set.
 - **Speaks English and Spanish.** Switch with **ES | EN** in the top bar.
@@ -38,9 +39,17 @@
 
 *Boundaries: each cap is an inlet, an outlet or a wall, and you decide which.*
 
+![Mach number on the engine cut open, with the plume in 3D](documentos/img/visor3d.gif)
+
+*Results on the engine itself: rotate it, cut it and play it. Here, the Mach number over 5 ms with a quarter of the engine removed. Slow gas turns transparent, so the plume shows its real shape. The propellants enter as vapor at the real engine's flow rate (1.13 kg/s, O/F 2.1) into a chamber that starts lit; at 5 ms its pressure is still rising. 2.2 million cells, 24 minutes of GPU time (0.95 USD).*
+
+![Gas temperature through a see-through engine](documentos/img/visor3d_vuelta.gif)
+
+*The last instant of the same run without a cut: the metal turns see-through and the gas shows its temperature. Cold gas is transparent.*
+
 ![Results](documentos/img/resultados.png)
 
-*Results: temperature, pressure, Mach number and combustion products at every saved instant, in lengthwise and cross-section slices.*
+*The same results as flat slices, lengthwise and across.*
 
 ![Engine wall with cooling](documentos/img/termico.png)
 
@@ -86,6 +95,7 @@ The full manual is in [`programa/README.md`](programa/README.md) (in Spanish).
 | Uniform 3D, h = 1 mm | 300 thousand | 8-core laptop | ~40 min per simulated ms |
 | Full 360° 3D, 2 ms (the one above) | 2.19 million | Modal, A100 | 17 min |
 | Uniform 3D with the Mojave Sphinx injector, 3 ms | 1.66 million | Modal, A100 | 7 min, 0.28 USD |
+| Uniform 3D with the same injector at full flow, 5 ms | 2.20 million | Modal, A100 | 24 min, 0.95 USD |
 | Adaptive 3D, 5 ms | 1.02 million | Modal, A100 | 41 min, 1.66 USD |
 | Adaptive 3D with droplets, 7.4 ms | 490 thousand | Modal, A100 | 50 min, 2.00 USD |
 
@@ -128,7 +138,7 @@ It is useful for comparing designs and understanding the flow. **Do not use it a
 The interface is fully translated; the code comments and the detailed documents below are in Spanish:
 
 - [`programa/README.md`](programa/README.md): the program's manual and what is left to do.
-- [`programa/ECUACIONES.md`](programa/ECUACIONES.md): where each equation comes from.
+- [`programa/EQUATIONS.md`](programa/EQUATIONS.md): where each equation comes from (in English).
 - [`combustion/README.md`](combustion/README.md): the physics and the numerical method.
 - [`combustion/CONFIGURACION_Y_LECCIONES.md`](combustion/CONFIGURACION_Y_LECCIONES.md): setup, checks and mistakes made along the way.
 - [`NOTAS_TECNICAS.md`](NOTAS_TECNICAS.md): the study that started it all, the wall of the Mojave Sphinx at 2200 K, with its data and assumptions.

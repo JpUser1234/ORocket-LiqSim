@@ -33,7 +33,7 @@ from programa.mallador import asignacion, contornos, huella_gas  # noqa: E402
 from programa.trabajos import Gestor, PY  # noqa: E402
 from remoto.paquete import CASOS, clave as clave_dim, opciones_solver  # noqa: E402
 from remoto.colab_general import armar as armar_cuaderno, traer as traer_resultados  # noqa: E402
-from programa import idioma, termico_vista  # noqa: E402
+from programa import gas_vista, idioma, termico_vista  # noqa: E402
 import entradas as ENTRADAS  # noqa: E402
 from entradas import REMOTO  # noqa: E402
 
@@ -513,6 +513,11 @@ def _comprobar_cfd(p, q, remoto=False):
     motivo = _malla_vieja(p, dim)
     if motivo:
         raise ValueError(f"{motivo}: vuelve a mallar {en} antes de correr")
+    if dim != "2d" and q.get("volumen", True) and not q.get("banco"):       # ≈13 bytes por celda y cuadro (cfd_general_3d.gas_entero)
+        gb = 13.5e-9 * json.loads((p.carpeta / f"malla_{dim}.json").read_text())["fluido"] * (float(q.get("t_fin_ms", 1)) / max(float(q.get("dt_guardar_ms", 0.025)), 1e-6) + 1)
+        libre = shutil.disk_usage(p.carpeta).free / 1e9
+        if gb > 0.9 * libre:
+            raise ValueError(f"guardar el volumen de cada cuadro ocuparía hasta {gb:.0f} GB y en el disco quedan {libre:.0f}: guarda cuadros menos seguido o elige «Solo los cortes»")
     return dim
 
 
@@ -598,6 +603,24 @@ def accion_termico_T(q):
     return termico_vista.temperaturas(proyecto().carpeta, q.get("n", 0))
 
 
+# ------------------------------------------------------------------------------------- el gas del CFD en 3D
+def accion_gas_vista(q):
+    return gas_vista.vista(proyecto().carpeta, clave_dim(q.get("dim", "2")))
+
+
+def accion_gas_cuadros(q):
+    return gas_vista.completos(proyecto().carpeta, clave_dim(q.get("dim", "2")))
+
+
+def accion_gas_cuadro(q):
+    P = [dict({k: [float(x) for x in p[k]][:3] for k in ("o", "a", "u")}, lim=[float(x) for x in p["lim"]][:4]) for p in q.get("planos", [])[:3]]
+    return gas_vista.cuadro(proyecto().carpeta, clave_dim(q.get("dim", "2")), q.get("n", 0), q.get("campo", "T"), P, bool(q.get("superficie")), bool(q.get("borde", True)), bool(q.get("chorro", True)))
+
+
+def accion_gas_final(q):
+    return gas_vista.armar_final(proyecto().carpeta, clave_dim(q.get("dim", "2")))
+
+
 # ------------------------------------------------------------------------------------- videos (ParaView)
 RENDER = str(RAIZ / "sim" / "render_general.py")
 
@@ -646,7 +669,7 @@ def accion_modal(q):
 
 
 def _opciones(q, dim):
-    o = {k: q[k] for k in ("t_fin_ms", "dt_guardar_ms", "cfl", "tau_ms", "of", "p_ini_psi", "d_turb", "reaccion", "inicial", "precision", "parar_regimen", "continuar") if q.get(k) not in (None, "")}
+    o = {k: q[k] for k in ("t_fin_ms", "dt_guardar_ms", "cfl", "tau_ms", "of", "p_ini_psi", "d_turb", "reaccion", "inicial", "precision", "parar_regimen", "continuar", "volumen") if q.get(k) not in (None, "")}
     return dict(o, dim={"2d": 2, "3d": 3}.get(dim, dim))
 
 
@@ -685,11 +708,24 @@ def accion_abrir_fuera(q):
     return dict(ok=True)
 
 
-def accion_traer(cuerpo):
+def accion_traer(f, n):
     p = proyecto()
+    zip_ = p.carpeta / "colab" / f"trayendo-{os.getpid()}-{threading.get_ident()}.zip"
+    try:
+        zip_.parent.mkdir(exist_ok=True)
+        with open(zip_, "wb") as s:                          # se lee entero antes de contestar: si no, el navegador da un error de red
+            while n > 0 and (b := f.read(min(n, 1 << 22))):
+                s.write(b)
+                n -= len(b)
+        return _traer(p, zip_)
+    finally:
+        zip_.unlink(missing_ok=True)
+
+
+def _traer(p, zip_):
     if any(t.carpeta == p.carpeta for t in TRABAJOS.corriendo("cfd")):
         raise ValueError("hay un CFD de este proyecto corriendo: espera a que termine o cancélalo antes de traer resultados")
-    return traer_resultados(p.carpeta, cuerpo)
+    return traer_resultados(p.carpeta, zip_)
 
 
 def _reenganchar(p):
@@ -990,11 +1026,12 @@ def _pagina():
 
 GET = {"/api/proyectos": accion_proyectos, "/api/uso": accion_uso, "/api/bordes": accion_bordes, "/api/trabajos": accion_trabajos,
        "/api/salud": accion_salud, "/api/ocupado": accion_ocupado, "/api/resultado": accion_resultado, "/api/reacciones": accion_reacciones, "/api/propelentes": accion_propelentes, "/api/equipo": accion_equipo, "/api/modal": accion_modal, "/api/cuerpos": accion_cuerpos, "/api/videos": accion_videos,
-       "/api/termico_malla": accion_termico_malla, "/api/termico_T": accion_termico_T, "/api/canales": accion_canales}
+       "/api/termico_malla": accion_termico_malla, "/api/termico_T": accion_termico_T, "/api/canales": accion_canales,
+       "/api/gas_vista": accion_gas_vista, "/api/gas_cuadros": accion_gas_cuadros}
 POST = {"/api/idioma": accion_idioma, "/api/cortar": accion_cortar, "/api/borrar": accion_borrar, "/api/modelo": accion_modelo, "/api/abrir": accion_abrir, "/api/guardar": accion_guardar, "/api/importar": accion_importar,
         "/api/semilla": accion_semilla, "/api/canal": accion_canal, "/api/dividir": accion_dividir, "/api/eje": accion_eje, "/api/gas": accion_gas, "/api/mallar": accion_mallar,
         "/api/cfd": accion_cfd, "/api/modal_lanzar": accion_modal_lanzar, "/api/colab": accion_colab, "/api/termico": accion_termico, "/api/render": accion_render, "/api/abrir_fuera": accion_abrir_fuera, "/api/cancelar": accion_cancelar, "/api/equilibrio": accion_equilibrio,
-        "/api/reaccion_guardar": accion_reaccion_guardar, "/api/reaccion_borrar": accion_reaccion_borrar}
+        "/api/reaccion_guardar": accion_reaccion_guardar, "/api/reaccion_borrar": accion_reaccion_borrar, "/api/gas_cuadro": accion_gas_cuadro, "/api/gas_final": accion_gas_final}
 
 
 class Manejador(http.server.BaseHTTPRequestHandler):
@@ -1065,6 +1102,8 @@ class Manejador(http.server.BaseHTTPRequestHandler):
                 if p.carpeta.resolve() not in ruta.parents or not ruta.exists():
                     return self._enviar(404, "{}")
                 return self._archivo(ruta)
+            if u.path == "/api/gas_volumen":                 # sin comprimir: son varios MB y no salen de esta computadora
+                return self._enviar(200, gas_vista.volumen(proyecto().carpeta, clave_dim(q.get("dim", "2")), q.get("n", 0), q.get("campo", "T")), "image/x-voxeles")
             ruta = u.path.lstrip("/") or "index.html"
             if ruta == "index.html":
                 return self._enviar(200, _pagina(), "text/html; charset=utf-8")
@@ -1085,11 +1124,11 @@ class Manejador(http.server.BaseHTTPRequestHandler):
         q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
         try:
             n = int(self.headers.get("Content-Length", 0))
+            if u.path == "/api/traer":                       # con el volumen de cada cuadro son varios GB: va directo al disco
+                return self._json(accion_traer(self.rfile, n))
             cuerpo = self.rfile.read(n) if n else b""
             if u.path == "/api/importar" and self.headers.get("Content-Type", "").startswith("application/octet-stream"):
                 return self._json(accion_importar(q, cuerpo, urllib.parse.unquote(self.headers.get("X-Nombre", "modelo.step"))))
-            if u.path == "/api/traer":
-                return self._json(accion_traer(cuerpo))
             datos = json.loads(cuerpo) if cuerpo else {}
             datos.update(q)
             if u.path in POST:

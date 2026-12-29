@@ -676,7 +676,7 @@ def construir_diag(M, S):
         return dict(mdot=md, mboca=mb, F=Fz, pc=media(cam, W[4]), p_ent=jnp.array([media(m, W[4]) for m in pegadas]) if ents else jnp.zeros(0),
                     pm=media(Z["real"], W[4]) if var else jnp.mean(W[4]), masa=total(W[0]), Tmax=jnp.max(T), Mmax=jnp.max(Mach), pmin=jnp.min(jnp.where(Z["real"], W[4], jnp.inf)),
                     M_aire=jnp.max(jnp.where(W[7] > 0.95, Mach, 0.0)), wmax=jnp.max(jnp.abs(ut)), T=T, p=W[4], M=Mach, Yp=Yp, ut=ut,
-                    u=W[1], v=W[2], w=W[3], sin_quemar=total(W[0] * (W[5] + W[6])))
+                    u=W[1], v=W[2], w=W[3], Yo=W[5], Yf=W[6], sin_quemar=total(W[0] * (W[5] + W[6])))
     def diag(U, B):
         return diag_(U, B, diag.Z)
 
@@ -837,6 +837,25 @@ def lamina_arbol(M):
 def volumenes(M):
     """Volumen de cada celda (del motor entero, si es una cuña)."""
     return M["cil"]["V"] * M["cil"]["k"] if M.get("cil") else M["V"] if M.get("arbol") else np.full(M["N"], M["h"] ** 3)
+
+
+def gas_entero(M, d, tipo, rho_l=None, P=None, malla=False):
+    """El gas de todas las celdas en un instante, para guardarlo en su cuadro (vol_*): T [K], p [kPa], Mach, velocidad [m/s] y fracciones de
+    oxidante, combustible y productos (el resto es aire). Velocidad: x, y, z del CAD; en la cuña, axial, radial y de giro de cada celda.
+    p va en kPa porque float16 llega a 65504. Con líquido: vol_liq [kg/m³] y las gotas, una columna por paquete (gota_X en mm del CAD,
+    gota_m: masa del paquete, gota_n: cuántas gotas son, gota_T, gota_v). malla: también las celdas, si la malla cambia durante la corrida."""
+    N = M["N"]
+    V = {"vol_" + k: (np.asarray(d[k])[:N] * (1e-3 if k == "p" else 1.0)).astype(tipo) for k in ("T", "p", "M", "u", "v", "w", "Yo", "Yf", "Yp")}
+    if malla:
+        V.update(vol_nivel=M["nivel"].astype(np.int8), vol_ijk=M["ijk"].astype(np.int32))
+    if rho_l is not None:
+        V["vol_liq"] = np.asarray(rho_l)[:N].astype(tipo)
+        q = np.flatnonzero(np.asarray(P["m"]) > 0)
+        X, C = np.asarray(P["X"])[:, q].T, M.get("cil")
+        X = C["o"] + (X + [C["s0"], 0, 0]) @ C["base"] if C else X + M["lo"]
+        V.update(gota_X=(X.T * 1e3).astype(np.float32), gota_g=np.asarray(P["g"])[q].astype(np.int8),
+                 **{"gota_" + k: np.asarray(P[k])[..., q].astype(np.float32) for k in ("m", "n", "T", "v")})
+    return V
 
 
 def pintar(img, campo, rango, cmap, liq=None):
@@ -1122,6 +1141,7 @@ def main():
     ap.add_argument("--seguir-umbral", type=float, default=X["seguir_umbral"])
     ap.add_argument("--seguir-max", type=float, default=X["seguir_max"], help="tope de celdas")
     ap.add_argument("--continuar", action="store_true")
+    ap.add_argument("--volumen", type=int, default=int(E.CFD["volumen_por_cuadro"]), choices=[0, 1], help="guardar en cada cuadro el gas de todas las celdas (1) o solo los cortes (0)")
     ap.add_argument("--parar-regimen", type=float, default=0.0, metavar="TOL", help="terminar antes de t-fin si el motor ya está estable (p. ej. 0.01 = 1 %%); 0 = no")
     a = ap.parse_args()
     tipo = jnp.float32 if a.precision == 32 else jnp.float64
@@ -1298,7 +1318,8 @@ def main():
             cortes["liq"] = np.where(m_img, rho_l[img], 0).astype(np.float32)
             cortes["liq_ref"] = float(np.asarray(U[0])[:M["N"]].mean())
         gl = (rho_l, cortes["liq_ref"]) if liq else None
-        np.savez_compressed(sal / "campos" / f"f_{n:04d}.npz", t=t, mascara=m_img, **cortes)
+        todo = gas_entero(M, d, np.dtype(E.CFD["volumen_tipo"]), rho_l, P, bool(AD)) if a.volumen else {}
+        G2.guardar_npz(sal / "campos" / f"f_{n:04d}.npz", t=t, mascara=m_img, **cortes, **todo)
         for k, campo in (("T", d["T"]), ("p", d["p"] / PSI), ("M", d["M"]), ("Y", d["Yp"]), *([("G", d["ut"])] if "G" in rangos else [])):
             Image.fromarray(pintar(img, campo, rangos[k], CMAPS[k], gl), "RGBA").save(sal / f"vivo_{k}.png")
         if arb:

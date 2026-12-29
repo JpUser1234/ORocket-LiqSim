@@ -495,3 +495,21 @@ cd combustion && ~/.venvs/heat/bin/python cfd_axi.py --of 2.6 --t-fin-ms 8 --sal
 5. **Con mucho líquido en una celda, el arrastre explícito revienta.** Las gotas pesaban más que el gas de su celda y en un paso lo aceleraban por encima de su propia velocidad: 4700 m/s a los 3 µs. Con la velocidad común no puede pasar.
 6. **Una pared en escalera también estrangula los orificios.** Con el mismo motor y la misma malla, cortar la pared subió 70 % el caudal de oxidante. Un coeficiente de descarga bajo puede ser de la malla y no del inyector.
 7. **Las posiciones de los cortes transversales se leen de `serie.json` → `info.corte`.** Recalcularlas al cargar la malla da otras, porque dependen de qué celdas son pluma, y se le pone a un corte la posición de otro.
+
+## 18. Motor completo con sus orificios y el caudal real — 2026-12-28
+
+### 18.1 Configuración
+- Motor Mojave Sphinx con su inyector: un orificio de N₂O de Ø5.1 mm en el eje y uno de E85 de Ø3.45 mm a 15.24 mm. 3D uniforme, h = 1 mm, 2.20 millones de celdas, recinto de 200 mm de largo y 55 mm de radio.
+- Entradas de vapor por caudal (`in_m`) en los puertos: 0.764 kg/s de N₂O y 0.364 kg/s de E85 a 300 K (O/F 2.1). Cámara llena de gas quemado a 255 psi en t = 0. D_t = 0.05 m²/s, τ = 0.3 ms, CFL 0.4.
+- 5 ms en 48 167 pasos: 23.6 min de una A100 en Modal, unos 0.95 USD. Cada cuadro entero pesa 34 MB; 101 cuadros, 3.4 GB.
+
+### 18.2 Qué pasó
+- La cámara baja de 255 a 106 psi en 1.1 ms, porque los conductos del inyector empiezan vacíos y tardan en llenarse. Después sube: 219 psi de media entre 3 y 4 ms, 248 entre 4.5 y 5.
+- **A los 5 ms no está en régimen.** Llega a 255 psi, pero sigue subiendo a 25 psi/ms. Que ese valor coincida con el del motor real es casualidad del instante: no valida nada.
+
+### 18.3 Lecciones
+1. **El caudal sale de la presión que se quiere, con la c\* real.** En la garganta c\* = Pc·A_t/ṁ por definición, así que ṁ = Pc·A_t/c\*. Con la c\* ideal salen 0.63 kg/s; el motor real, que mezcla mal (rendimiento de c\* 0.6), gasta 1.13 kg/s. En la simulación los propelentes tampoco se mezclan del todo: con el caudal ideal la cámara se vacía.
+2. **Un caudal de vapor no se impone en la cara del orificio, sino aguas arriba.** De ṁ = ρ·V·A con el área del orificio y la presión de la cámara sale Mach 4: energía que nadie puso. En los puertos, más anchos, entra subsónico y el gas se acelera dentro del inyector. La presión del puerto sube sola hasta la que hace falta (aquí, unos 2200 y 2900 psi: es vapor, mucho menos denso que el líquido real).
+3. **Con líquido hacen falta más de 10 ms.** Con 0.63 kg/s de gotas la cámara cae a 24 psi a los 3.2 ms y a los 5 ms solo va por 35: primero hay que evaporar.
+4. **D_t manda en cuánto se quema.** Con 0.01 m²/s casi todo es lo que resuelve la malla; un chorro redondo libre tiene ν_t ≈ 0.016·√(J/ρ) (Schlichting, con J el flujo de momento), que aquí pasa de 0.1. Con 0.05 la cámara queda ~25 % más alta que con 0.01 en pruebas de 2 mm.
+5. **Bajar los cuadros tarda más que calcularlos** si la conexión es lenta. No cuesta: la GPU se suelta al terminar. Las gráficas en vivo no esperan a los cuadros; la serie local solo cuenta los que ya llegaron.

@@ -202,6 +202,9 @@ CFD = dict(
     pluma_largo_mm=800.0, pluma_r_mm=400.0,
     cfl=0.4,
     t_fin_2d_ms=6.0, dt_guardar_2d_ms=0.05,
+    # 3D y cuña: guardar en cada cuadro el gas de todas las celdas (≈13 bytes por celda), y no solo los cortes. Hace falta para girar el corte
+    volumen_por_cuadro=True,
+    volumen_tipo="float16",      # float16: 11 bits, error relativo < 0.05 % | float32: 2.5 veces más disco
 )
 
 # ---------------------------------------------------------------- refrigeración (sim/refrigeracion.py)
@@ -302,6 +305,17 @@ RENDER = dict(
     giro_escala=(-50.0, 50.0),  # velocidad de giro alrededor del eje (m/s): el signo dice hacia qué lado
     # escalas de color de los videos de la vuelta completa: (mínimo, máximo) de cada campo del gas
     escalas_vuelta=dict(mach=(0.0, 4.0), T=(300.0, 2000.0), p=(1e4, 2e6)),     # -, K, Pa (p en escala log)
+)
+
+# El gas en volumen del visor 3D (programa/gas_vista.py). Lo frío, lento o sin reaccionar se ve transparente: por debajo de «calma» no se ve
+# nada, y desde ahí se va haciendo visible a lo largo de la fracción «rampa» del resto de la escala.
+VISOR_3D = dict(
+    voxeles=4_000_000,         # puntos de la rejilla en que se lee cada cuadro
+    voxeles_movil=1_500_000,   # lo mismo si la malla cambia en cada cuadro: hay que volver a buscar las celdas
+    rampa=0.45,
+    # T: K · p: fracción de la presión ambiente, hacia arriba o hacia abajo · M: Mach · Y: fracción de productos · G: m/s
+    calma=dict(T=330.0, p=0.05, M=0.1, Y=0.02, G=1.0),
+    espesor=3.0,               # espesor óptico de una columna de gas del todo visible, tan ancha como la salida: 3 → deja pasar e⁻³ = 5 %
 )
 
 # ================================================================= radiación del gas a la pared (térmico)

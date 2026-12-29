@@ -16,6 +16,7 @@
 - **Resuelve flujo compresible con combustión**, con propelentes en gas o en gotas que se evaporan, giro, mezcla turbulenta, y pared con calor y rozamiento.
 - **Calcula la química**: equilibrio, temperatura de cámara, c\* e Isp para E85, etanol, Jet-A, LH₂ y las mezclas que tú armes.
 - **Calienta la pared**: temperatura del metal en el tiempo, radiación del gas, fusión y canales de refrigeración con líquido.
+- **Muestra los resultados sobre el propio motor**: gíralo, córtalo por donde quieras, mira el chorro en 3D y reproduce la temperatura, la presión, el Mach, el giro o los productos en el tiempo.
 - **Hace videos** en 3D del gas y de la pared.
 - **Corre donde quieras**: en tu CPU, en Google Colab o en una GPU de Modal con un tope de gasto que pones tú.
 - **Habla español e inglés.** Se cambia arriba a la derecha, en **ES | EN**.
@@ -38,9 +39,17 @@
 
 *Contornos: cada tapa es una entrada, una salida o una pared, y tú decides cuál.*
 
+![Mach sobre el motor cortado, con el chorro en 3D](documentos/img/es/visor3d.gif)
+
+*Resultados sobre el propio motor: se gira, se corta y se reproduce. Aquí, el Mach durante 5 ms con un cuarto del motor quitado. El gas lento se ve transparente, así que el chorro enseña su forma real. Los propelentes entran como vapor al caudal del motor real (1.13 kg/s, O/F 2.1) en una cámara que empieza encendida; a los 5 ms su presión todavía sube. 2.2 millones de celdas, 24 minutos de GPU (0.95 USD).*
+
+![Temperatura del gas dentro del motor transparente](documentos/img/es/visor3d_vuelta.gif)
+
+*El último instante de la misma corrida sin corte: el metal se vuelve transparente y el gas enseña su temperatura. El gas frío no se ve.*
+
 ![Resultados](documentos/img/es/resultados.png)
 
-*Resultados: temperatura, presión, Mach y productos en cada instante, en cortes a lo largo y a través.*
+*Los mismos resultados en cortes planos, a lo largo y a través.*
 
 ![Pared del motor con refrigeración](documentos/img/es/termico.png)
 
@@ -86,6 +95,7 @@ El manual completo está en [`programa/README.md`](programa/README.md).
 | 3D uniforme, h = 1 mm | 300 mil | laptop de 8 núcleos | ~40 min por ms simulado |
 | 3D de vuelta completa, 2 ms (la de arriba) | 2.19 millones | Modal, A100 | 17 min |
 | 3D uniforme con el inyector del Mojave Sphinx, 3 ms | 1.66 millones | Modal, A100 | 7 min, 0.28 USD |
+| 3D uniforme con el mismo inyector a caudal completo, 5 ms | 2.20 millones | Modal, A100 | 24 min, 0.95 USD |
 | 3D adaptativa, 5 ms | 1.02 millones | Modal, A100 | 41 min, 1.66 USD |
 | 3D adaptativa con gotas, 7.4 ms | 490 mil | Modal, A100 | 50 min, 2.00 USD |
 

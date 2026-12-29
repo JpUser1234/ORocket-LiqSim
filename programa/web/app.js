@@ -5,8 +5,9 @@ import { Visor } from './visor.js';
 import { derivar, G0, EditorGrupo, Seccion, Paso0, Paso1, Paso2, Paso3, valP, CentroMalla, mallaVieja, TarjetaEje } from './geo.js';
 import { reac, llaveEq, PanelReaccion, VentanaReaccion, VentanaEjecutar, VentanaImportar } from './ventanas.js';
 import { PanelTermico, CentroTermico } from './termico.js';
+import { Campo3D } from './gas3d.js';
 import { PanelVideos, CentroVideos } from './videos.js';
-import { VentanaProyectos } from './proyectos.js';
+import { VentanaProyectos, peso } from './proyectos.js';
 import { PanelRefri, ResultadoCanales, canalDe, colorCanal, faltaCanal } from './refri.js';
 
 const COL_TIPO = { Plano: '#8fa3b5', Cilindro: '#6f8fa8', Cono: '#b09a7c', Toro: '#9a86b0', 'B-spline': '#7da08a', Esfera: '#a08a8a' };
@@ -165,23 +166,27 @@ const ESCALAS = { T: [tx('Temperatura'), 'K', 'linear-gradient(90deg,#000004,#57
   G: [tx('Giro alrededor del eje'), 'm/s', 'linear-gradient(90deg,#3b4cc0,#8db0fe,#dddddd,#f49a7b,#b40426)'] };
 const CAMPOS_VER = [['T', 'T'], ['p', 'p'], ['M', 'Mach'], ['Y', tx('Productos')], ['G', tx('Giro')]];
 
-function Campo2D({ info, src, campo, setCampo, t }) {
+// vista: null = solo los cortes; si no, { v: 0 en 3D · 1 en cortes, on, hijo: el visor }
+function Campo2D({ info, src, campo, setCampo, t, vista }) {
   const [nom, un, grad] = ESCALAS[campo];
   const rg = info.rangos[campo], hay = CAMPOS_VER.filter((x) => info.rangos[x[0]]);      // las corridas viejas no guardaron el giro
+  const en3d = vista && vista.v === 0;
   return html`<div class="imgbox">
-    <div class="fila"><span class="lab rot"><span>${nom} · ${{ '3d': tx('cortes 3D'), cuna: tx`cuña de ${gr(info.angulo || 0)}, vuelta completa` }[casoDe(info)] || (info.plano ? tx`corte plano a θ ${gr(info.plano.theta)}` : tx('corte meridiano (espejado)'))} · t ${fx(t, 3)} ms</span><${Ayuda}>${info.vista ? info.vista : info.plano ? tx`El plano entero, sin espejo${info.voltear ? tx('; entradas a la izquierda') : ''}.` : info.voltear ? tx('Entradas a la izquierda; el eje es la línea horizontal del centro.') : tx('El eje es la línea horizontal del centro.')} Lo transparente es sólido o está fuera del gas.${(info.liquidos || []).some(Boolean) ? tx(' Los puntos blancos son gotas de líquido.') : ''}<//></span>
+    <div class="fila">${vista ? html`<${Seg} opts=${['3D', tx('Cortes')]} v=${vista.v} on=${vista.on} />` : null}
+      <span class="lab rot">${en3d ? html`<span>${nom} · t ${fx(t, 3)} ms</span><${Ayuda}>Arrastra para girar, rueda para acercar. «Mitad» y «Cuarto» abren el motor a lo largo del eje; «A través» lo corta de lado a lado. «Volumen» dibuja el chorro entero, y con «Sin corte» también el gas de dentro: lo frío, lento, sin girar o sin reaccionar se ve transparente. La barra de al lado lo hace más o menos denso.${(info.liquidos || []).some(Boolean) ? tx(' Lo blanco son gotas de líquido.') : ''}<//>` : html`<span>${nom} · ${{ '3d': tx('cortes 3D'), cuna: tx`cuña de ${gr(info.angulo || 0)}, vuelta completa` }[casoDe(info)] || (info.plano ? tx`corte plano a θ ${gr(info.plano.theta)}` : tx('corte meridiano (espejado)'))} · t ${fx(t, 3)} ms</span><${Ayuda}>${info.vista ? info.vista : info.plano ? tx`El plano entero, sin espejo${info.voltear ? tx('; entradas a la izquierda') : ''}.` : info.voltear ? tx('Entradas a la izquierda; el eje es la línea horizontal del centro.') : tx('El eje es la línea horizontal del centro.')} Lo transparente es sólido o está fuera del gas.${(info.liquidos || []).some(Boolean) ? tx(' Los puntos blancos son gotas de líquido.') : ''}<//>`}</span>
       <div style="margin-left:auto"><${Seg} opts=${hay.map((x) => x[1])} v=${hay.findIndex((x) => x[0] === campo)} on=${(i) => setCampo(hay[i][0])} /></div></div>
-    <div style="background:#05080d;border:1px dashed rgba(77,225,255,.12);padding:6px"><img src=${src} style="width:100%;image-rendering:auto;display:block" alt=${nom} /></div>
+    ${en3d ? vista.hijo : html`<div style="background:#05080d;border:1px dashed rgba(77,225,255,.12);padding:6px"><img src=${src} style="width:100%;image-rendering:auto;display:block" alt=${nom} /></div>`}
     <div class="fila mono" style="font-size:11px;color:var(--txt3);flex-wrap:nowrap"><span>${fx(rg[0], rg[1] > 50 ? 0 : 1)} ${un}</span>
       <div style=${'flex:1;height:8px;background:' + grad}></div><span>${fx(rg[1], rg[1] > 50 ? 0 : 1)} ${un}</span></div>
   </div>`;
 }
 
 // =================================================================================================== CFD
+const corriendo = (st, caso) => (st.trabajos || []).some((t) => t.tipo === 'cfd' && t.estado === 'corriendo' && t.proyecto === st.proyecto && t.dim === caso);
 function CentroCFD({ st, act, caso }) {
   const K = CASOS[caso], R = st.resultado && st.resultado[K.sal];
   const malla = st.resultado && st.resultado[K.malla];
-  const [pedido, setCampo] = useState('T');
+  const [pedido, setCampo] = useState('T'), [v3, setV3] = useState(1);
   if (!R) return html`<div class="imgbox" style="padding:20px;gap:12px"><span class="lab">CFD · ${tituloCaso(caso, { corte: st.proy.corte2d })}</span>
     <p class="nota">Todavía no hay corridas. Pasos: cerrar el gas → contornos → mallar ${K.corto} → Ejecutar.</p>
     ${malla ? html`<img src=${`/api/archivo?ruta=${K.malla}.png&t=${malla.t}`} style="width:100%" alt="Malla" />` : null}</div>`;
@@ -190,7 +195,8 @@ function CentroCFD({ st, act, caso }) {
   const md = Object.entries(S.mdot);
   const contC = Object.fromEntries((I.contornos || []).map((c) => [c.n, c.c]));
   return html`
-    <${Campo2D} info=${I} src=${`/api/archivo?ruta=${K.sal}/vivo_${campo}.png&t=${n}`} campo=${campo} setCampo=${setCampo} t=${S.t_ms[n]} />
+    <${Campo2D} info=${I} src=${`/api/archivo?ruta=${K.sal}/vivo_${campo}.png&t=${n}`} campo=${campo} setCampo=${setCampo} t=${S.t_ms[n]}
+      vista=${{ v: v3, on: setV3, hijo: v3 ? null : html`<${Campo3D} st=${st} caso=${caso} dim=${K.dim} n=${n} N=${n + 1} campo=${campo} corre=${corriendo(st, caso)} />` }} />
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px">
       <${Grafica} titulo="Presión de cámara y de alimentación" t=${S.t_ms} series=${[{ n: tx('cámara'), c: '#bfeefa', y: S.pc_psi }, ...Object.entries({ ...(S.p_entrada || {}), ...((S.liquido || {}).p_alim || {}) }).map(([k, v], i) => ({ n: k, c: contC[k] || COLORES[(i + 1) % COLORES.length], y: v }))]} unidad="psi" />
       <${Grafica} titulo=${S.mdot_boca ? tx('Empuje en la boca') : tx('Empuje en las salidas')} t=${S.t_ms} series=${[{ n: 'F', c: '#ffb648', y: S.empuje_N }]} unidad="N" />
@@ -224,7 +230,9 @@ function PanelCFD({ st, D, act, caso }) {
     ${!m2 ? html`<p class="aviso">Falta la malla (Geometría → Modo y malla → Mallar ${K.corto}).</p>` : html`<div class="kv"><span>Malla</span><span>${m2.adaptativa ? tx`adaptativa · de ${m2.adaptativa.h_min} a ${m2.adaptativa.h_max} mm` : `${d3 ? m2.n.join(' × ') : `${m2.nx} × ${m2.nr}`} · h ${m2.h} mm`} · ${m2.fluido.toLocaleString()} celdas</span><span>Mallada</span><span>${m2.t}</span><span>Reacción</span><span>${rx.P ? rx.P.nombre : rx.clave} · O/F ${rx.of} <a href="#" onClick=${(e) => { e.preventDefault(); act.set({ ventana: 'reaccion' }); }}>editar</a></span></div>`}
     <div class="campos"><${Campo} l="Tiempo a simular (ms)" v=${c.t_fin_ms} on=${(x) => setT({ t_fin_ms: x })} /><${Campo} l="Guardar cada (ms)" a="Cada cuánto se guarda un cuadro. Más seguido = videos más fluidos y más disco." v=${c.dt_guardar_ms} on=${(x) => setT({ dt_guardar_ms: x })} />
       <${Campo} l="CFL" a="El largo de cada paso de tiempo. Más chico = más estable y más lento. Bájalo solo si la corrida se rompe." v=${c.cfl} on=${(x) => setC({ cfl: x })} /><${Campo} l="Mezcla turbulenta D_t (m²/s)" a="Cuánto mezclan los remolinos más chicos que una celda. Si es muy bajo, los chorros tardan en mezclarse y sale gas sin quemar." v=${c.d_turb} on=${(x) => setC({ d_turb: x })} /><${Sel} l="Estado inicial" a="«Cámara llena» llega antes al estado estable; «Todo aire» arranca en frío." v=${c.inicial} opts=${[{ v: 'camara', n: tx('Cámara llena de productos') }, { v: 'aire', n: tx('Todo aire (arranque en frío)') }]} on=${(x) => setC({ inicial: x })} />
-      ${d3 ? html`<${Sel} l="Precisión" v=${c.precision} opts=${[{ v: '64', n: tx('float64 (recomendada)') }, { v: '32', n: tx('float32 (~2× rápida)') }]} on=${(x) => setT({ precision: x })} />` : null}</div>
+      ${d3 ? html`<${Sel} l="Precisión" v=${c.precision} opts=${[{ v: '64', n: tx('float64 (recomendada)') }, { v: '32', n: tx('float32 (~2× rápida)') }]} on=${(x) => setT({ precision: x })} />
+        <${Sel} l="Guardar en cada cuadro" a="Con todo el volumen, el visor 3D puede cortar cada cuadro por donde quieras. Con solo los cortes ocupa unas 10 veces menos." v=${String(c.volumen)} opts=${[{ v: '1', n: tx('Todo el volumen') }, { v: '0', n: tx('Solo los cortes') }]} on=${(x) => setT({ volumen: x })} />` : null}</div>
+    ${d3 && m2 && String(c.volumen) !== '0' ? html`<${RO} l="Espacio en disco, hasta" v=${`~${peso(13.5 * m2.fluido * (num(c.t_fin_ms, 1) / Math.max(num(c.dt_guardar_ms, 0.025), 1e-6) + 1))}`} ancho />` : null}
     ${caso === '3d' && m2 && m2.adaptativa ? html`<label class="casilla"><input type="checkbox" checked=${!!c.seguir} onChange=${(e) => setT({ seguir: e.target.checked })} /><span class="rot"><span>La malla sigue al flujo</span><${Ayuda}>Parte celdas donde el gas cambia de golpe (llama, choques, chorros) y las junta donde ya no. Más celdas = más lento: empieza sin esta opción.<//></span></label>
       ${c.seguir ? html`<div class="campos"><${Sel} l="Partir hasta" v=${String(num(c.seguir_mm, m2.h / 2))} opts=${[1, 2, 4].map((q) => ({ v: String(m2.h / q), n: `${m2.h / q} mm` }))} on=${(x) => setT({ seguir_mm: x })} /></div>
         ` : null}` : null}
@@ -283,17 +291,20 @@ function Resultados({ st, act }) {
   const [n, setN] = useState(null);
   const [pedido, setCampo] = useState('T');
   const [play, setPlay] = useState(false);
+  const [v3, setV3] = useState(0), visto = useRef(-1);
   const N = R ? R.serie.t_ms.length : 0;
   const k = n === null ? N - 1 : Math.min(n, N - 1);
   useEffect(() => {
     if (!play || !N) return;
-    const id = setInterval(() => setN((x) => ((x === null ? 0 : x) + 1) % N), 180);
+    // en 3D se espera a que el cuadro esté dibujado antes de pasar al siguiente
+    const id = setInterval(() => setN((x) => (x === null ? 0 : v3 === 0 && visto.current !== x ? x : (x + 1) % N)), 180);
     return () => clearInterval(id);
-  }, [play, N]);
+  }, [play, N, v3]);
   const campo = R && R.info.rangos[pedido] ? pedido : 'T';
   if (!R) return html`<div class="imgbox" style="padding:20px"><span class="lab">Resultados</span><p class="nota">Todavía no hay corridas en este proyecto.</p></div>`;
   return html`${hay.length > 1 ? html`<div class="fila"><${Seg} opts=${hay.map((q) => CASOS[q].n)} v=${hay.indexOf(caso)} on=${(i) => { setDim(hay[i]); setN(null); }} /></div>` : null}
-    <${Campo2D} info=${R.info} src=${`/api/cuadro?dim=${K.dim}&n=${k}&campo=${campo}&v=${N}`} campo=${campo} setCampo=${setCampo} t=${R.serie.t_ms[k]} />
+    <${Campo2D} info=${R.info} src=${`/api/cuadro?dim=${K.dim}&n=${k}&campo=${campo}&v=${N}`} campo=${campo} setCampo=${setCampo} t=${R.serie.t_ms[k]}
+      vista=${{ v: v3, on: setV3, hijo: v3 ? null : html`<${Campo3D} key=${caso} st=${st} caso=${caso} dim=${K.dim} n=${k} N=${N} campo=${campo} corre=${corriendo(st, caso)} alMostrar=${(q) => { visto.current = q; }} />` }} />
     <div class="imgbox"><div class="fila"><button class="tb chico" onClick=${() => setPlay(!play)}>${play ? tx('Pausa') : tx('Reproducir')}</button>
       <input type="range" min="0" max=${N - 1} value=${k} style="flex:1" onInput=${(e) => { setPlay(false); setN(+e.target.value); }} />
       <span class="mono" style="font-size:11px;color:var(--txt3)">cuadro ${k + 1} / ${N}</span><${Ayuda}>Cada cuadro es un instante guardado de la corrida. Para verlos en 3D o compartirlos: Render → Videos.<//></div></div>`;
@@ -563,9 +574,9 @@ function App() {
     equipo: () => api('/api/equipo'),
     ajustesCFD(caso) {
       const aj = S.current.proy.ajustes || {}, k = CASOS[caso].aj;
-      return { t_fin_ms: '1.0', dt_guardar_ms: '0.025', cfl: '0.4', inicial: 'camara', d_turb: '0.01', precision: '64', parar: true, ...(aj.cfd || {}), ...(k ? { t_fin_ms: '0.1', dt_guardar_ms: '0.01', ...(aj[k] || {}) } : {}) };
+      return { t_fin_ms: '1.0', dt_guardar_ms: '0.025', cfl: '0.4', inicial: 'camara', d_turb: '0.01', precision: '64', volumen: '1', parar: true, ...(aj.cfd || {}), ...(k ? { t_fin_ms: '0.1', dt_guardar_ms: '0.01', ...(aj[k] || {}) } : {}) };
     },
-    opcionesCFD: (caso, c, r) => ({ reaccion: r.clave, dim: CASOS[caso].dim, precision: c.precision, t_fin_ms: num(c.t_fin_ms, 1), dt_guardar_ms: num(c.dt_guardar_ms, 0.025), cfl: num(c.cfl, 0.4), d_turb: num(c.d_turb, 0.01), tau_ms: num(r.tau_ms, 0.3), of: num(r.of, 2), p_ini_psi: num(r.pc_psi, 255.46), inicial: c.inicial, parar_regimen: c.parar ? 0.01 : 0, ...(caso === '3d' && c.seguir && ((S.current.resultado || {}).malla_3d || {}).adaptativa ? { seguir: num(c.seguir_mm, S.current.resultado.malla_3d.h / 2) } : {}) }),
+    opcionesCFD: (caso, c, r) => ({ reaccion: r.clave, dim: CASOS[caso].dim, precision: c.precision, t_fin_ms: num(c.t_fin_ms, 1), dt_guardar_ms: num(c.dt_guardar_ms, 0.025), cfl: num(c.cfl, 0.4), d_turb: num(c.d_turb, 0.01), tau_ms: num(r.tau_ms, 0.3), of: num(r.of, 2), p_ini_psi: num(r.pc_psi, 255.46), inicial: c.inicial, parar_regimen: c.parar ? 0.01 : 0, volumen: caso === '2d' || String(c.volumen) !== '0', ...(caso === '3d' && c.seguir && ((S.current.resultado || {}).malla_3d || {}).adaptativa ? { seguir: num(c.seguir_mm, S.current.resultado.malla_3d.h / 2) } : {}) }),
     async leerCuerpos() { const p = S.current.proyecto, r = await api('/api/cuerpos'); if (S.current.proyecto === p) set({ cuerpos: r }); },
     async lanzarTermico(a) {
       try { await guardarYa(); await api('/api/termico', a); aviso(tx('Térmico lanzado.')); act.sondear(); } catch (e) { fallo(e); }

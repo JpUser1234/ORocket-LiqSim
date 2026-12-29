@@ -127,7 +127,9 @@ html[lang=en] .pasos button b{font-size:10px;letter-spacing:0}
 .vbar>*{pointer-events:auto}
 .vbar .seg button{background:rgba(5,8,13,.82)}
 .vbar .seg button.on{background:var(--cian)}
-.vbar .seg button{padding:4px 7px;letter-spacing:.06em}
+.vbar .seg button{padding:4px 7px;letter-spacing:.06em;white-space:nowrap}
+.visor.campo3d{flex:0 0 auto;height:max(380px,min(60vh,720px))}
+.campo3d .vpie .rot{display:inline-flex;gap:6px;align-items:center;color:var(--aviso)}
 .rotulos{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1}
 .rotulos svg{position:absolute;inset:0;width:100%;height:100%}
 .rotulos div{position:absolute;left:0;top:0;padding:4px 8px;background:rgba(5,8,13,.88);border:1px solid;display:flex;flex-direction:column;gap:1px;white-space:nowrap;

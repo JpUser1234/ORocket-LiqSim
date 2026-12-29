@@ -49,6 +49,7 @@ import pathlib
 import shutil
 import sys
 import time
+import zipfile
 
 import numpy as np
 import jax
@@ -129,12 +130,22 @@ def contornos_al_dia(carpeta, D):
     return cont
 
 
+def guardar_npz(ruta, **A):
+    """Como np.savez_compressed, con la compresión más rápida: en estos campos la lenta tarda 1.5 veces más y ahorra un 2 %."""
+    with zipfile.ZipFile(ruta, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z:
+        for k, v in A.items():
+            with z.open(k + ".npy", "w", force_zip64=True) as f:
+                np.lib.format.write_array(f, np.asanyarray(v), allow_pickle=False)
+
+
 def guardar_origen(carpeta, sal, malla):
-    """La corrida se queda con copia de su malla y de su corte: así se puede ver (y usar en el térmico y los videos) aunque
+    """La corrida se queda con copia de su malla, de su corte y de la superficie del gas: así se puede ver (y usar en el térmico y los videos) aunque
     después se vuelva a mallar, o se cambie el eje, en el mismo proyecto."""
-    for f, g in ((malla, "malla.npz"), ("gas_seccion.json", "gas_seccion.json")):
+    for f, g in ((malla, "malla.npz"), ("gas_seccion.json", "gas_seccion.json"), ("gas_superficie.npz", "gas_superficie.npz")):
         if (carpeta / f).exists():
             shutil.copyfile(carpeta / f, sal / g)
+    for f in ("volumen_final.npz", "volumen_final.error"):   # los arma el visor para las corridas que solo guardaron cortes
+        (sal / f).unlink(missing_ok=True)
 
 
 def origen(carpeta, sal, malla):

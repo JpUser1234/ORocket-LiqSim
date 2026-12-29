@@ -2,7 +2,7 @@
 // Borrar pide siempre un segundo clic en un aviso que dice qué se pierde: no hay papelera.
 import { html, tx, txm, idioma, useState, useEffect, api, fx, Ayuda, Prog } from './util.js';
 
-const peso = (b) => (b >= 1e9 ? `${fx(b / 1e9, 2)} GB` : b >= 1e6 ? `${fx(b / 1e6, b >= 1e7 ? 0 : 1)} MB` : `${fx(b / 1e3, 0)} kB`);
+export const peso = (b) => (b >= 1e9 ? `${fx(b / 1e9, 2)} GB` : b >= 1e6 ? `${fx(b / 1e6, b >= 1e7 ? 0 : 1)} MB` : `${fx(b / 1e3, 0)} kB`);
 const fecha = (t) => new Date(t * 1000).toLocaleDateString(idioma, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const PIERDE = { mallas: tx('para volver a correr hay que mallar otra vez'), termico: tx('los grupos de pared con «La del térmico» quedan sin temperatura hasta calcularlo otra vez'),
   remoto: tx('el cuaderno de Colab y el registro de Modal'), registros: tx('los textos de cada trabajo') };

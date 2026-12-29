@@ -28,7 +28,7 @@ no termina, se mata ese proceso y el programa sigue. La ventana (`ventana.py`) m
 motor web de Qt. Por eso la misma interfaz sirve en la ventana y en el navegador.
 
 **Ayuda.** Los «?» junto a cada rótulo dicen qué poner en cada campo: salen al pasar el ratón, con clic o con el tabulador, y Esc los cierra. De dónde sale
-cada ecuación está en [`ECUACIONES.md`](ECUACIONES.md).
+cada ecuación está en [`ECUACIONES.md`](ECUACIONES.md) ([en inglés](EQUATIONS.md)).
 
 **Idioma.** **ES | EN**, arriba a la derecha, cambia toda la interfaz: rótulos, ayudas, avisos, registros, y lo que se escribe en las figuras, los videos
 y el cuaderno de Colab de ahí en adelante. Se guarda en `preferencias.json`; sin elegir, usa el idioma del sistema (español, o inglés si es cualquier otro). Con
@@ -111,7 +111,37 @@ para ver sus partes (corridas, mallas, videos, térmico…): "Borrar lo marcado"
 8. **Render → Videos.** ParaView hace el video del gas (2D, cuña o 3D) o de la pared, con un cuarto del motor quitado (la mitad si
    el 2D es plano). Queda en mp4
    para compartir y en webm, que es el que se reproduce en la ventana.
-9. **Resultados.** Recorres los cuadros guardados con la barra de tiempo (2D, cuña o 3D).
+9. **Resultados.** Recorres los cuadros guardados con la barra de tiempo (2D, cuña o 3D), en **3D** o en **Cortes**: ver
+   [Ver el gas en 3D](#ver-el-gas-en-3d).
+
+### Ver el gas en 3D
+
+El motor aparece cortado, con el metal en gris y el campo (T, p, Mach, productos o giro) pintado sobre el corte. El chorro sale en
+volumen. Se gira con el ratón, como en el térmico. También se puede abrir durante una corrida, con el botón **3D** de su vista.
+
+- **Mitad** y **Cuarto** cortan a lo largo del eje, y la barra gira el corte. **A través** corta perpendicular al eje, y la barra
+  lo mueve de un extremo al otro. **Sin corte** deja el metal como un fantasma y enseña todo el gas de dentro.
+- **Volumen** dibuja el gas entero en vez de una rebanada: el chorro si el motor está cortado, y todo el gas con **Sin corte**. Se ve
+  transparente lo que está en calma en el campo que miras: frío (T), lento (Mach), a la presión de fuera (p), sin reaccionar
+  (productos) o sin girar (giro). La barra de al lado lo hace más o menos denso. Apagado, el chorro sale como una rebanada en el corte
+  y **Sin corte** pinta el campo sobre la superficie del gas. Los umbrales están en `entradas.py` → `VISOR_3D`.
+  Los cuadros que solo guardaron cortes no lo tienen.
+- **Metal** quita o pone el motor. Si el proyecto no tiene STEP, se ve solo el gas.
+- En las rebanadas, el aire quieto del recinto (menos de 330 K y Mach menor que 0.1) no se pinta: taparía el chorro.
+- El gas se dibuja celda por celda, sin suavizar. Si se ven escalones, son los de la malla.
+
+**Qué se guarda.** En **Tiempo → Guardar en cada cuadro** se elige:
+
+| Opción | Qué permite | Cuánto ocupa |
+|---|---|---|
+| **Todo el volumen** (por defecto) | cortar cualquier cuadro por donde sea | unos 13 bytes por celda y cuadro: 13 MB por cuadro con un millón de celdas |
+| **Solo los cortes** | ver los cortes de siempre; en 3D, solo por esos planos | de 0.5 a 1.5 MB por cuadro, con 0.2 a 1.7 millones de celdas |
+
+El panel calcula el espacio antes de lanzar, y si no cabe en el disco no deja empezar. El 2D siempre guarda todo.
+
+**Corridas viejas.** Las 3D y de cuña hechas antes de esta opción solo guardaron cortes, y así se ven. La excepción es el último
+instante: `estado_final.npz` lo tiene entero, y el programa lo arma la primera vez que lo abres (unos segundos). Al terminar lo compara
+con los cortes guardados de ese cuadro, y si no coinciden no lo usa.
 
 ### Paredes y salidas: qué hace cada opción
 
@@ -244,7 +274,8 @@ Ejecutar → **Modal** o **Colab** manda la geometría importada con sus contorn
 cada corrida (`remoto/paquete.py`), así que usa lo mismo que hay en la laptop al lanzarla.
 
 - **Modal** (`remoto/modal_general.py`). Eliges GPU y un tope de gasto en USD. Las tarifas se leen de tu cuenta, y el tope se
-  convierte en segundos: USD ÷ (USD por segundo). El propio contenedor se detiene al llegar. Los cuadros bajan según salen. Si
+  convierte en segundos: USD ÷ (USD por segundo). El propio contenedor se detiene al llegar. Los cuadros bajan según salen;
+  con una conexión lenta siguen bajando después de terminar, ya sin gastar GPU. Si
   cierras el programa, la corrida sigue en Modal y se vuelve a enganchar al abrir el proyecto.
 - **Colab** (`remoto/colab_general.py`). Hace un cuaderno `.ipynb` con todo dentro: lo subes, eliges GPU T4 y pulsas "Ejecutar
   todo". Guarda en Drive cada pocos minutos; si la sesión se corta, se vuelve a ejecutar y sigue. Al final descarga un `.zip`
@@ -260,7 +291,8 @@ cada corrida (`remoto/paquete.py`), así que usa lo mismo que hay en la laptop a
   | Cuña de 90°, lo mismo | 174 mil | 4 ms | 4 min | 0.15 USD |
   | 3D, orificios finos, malla adaptativa (27-12-2026) | 1.02 millones | 5 ms | 41 min | 1.66 USD |
   | Lo mismo con pared cortada, malla más gruesa | 433 mil | 3 ms | 17 min | 0.67 USD |
-  | Lo mismo, los dos propelentes líquidos | 490 mil | 7.4 ms | 50 min | 2.00 USD |
+  | 3D uniforme, motor con su inyector, vapor (28-12-2026) | 2.20 millones | 5 ms | 24 min | 0.95 USD |
+  | Adaptativa con pared cortada, los dos propelentes líquidos | 490 mil | 7.4 ms | 50 min | 2.00 USD |
 
 - **Sin probar en una GPU real:** Colab. Está probado con un cuaderno simulado en la laptop.
 - `remoto/remoto_modal.py` y `colab/correr_3d_colab.ipynb` son los de antes: solo corren el motor de `entradas.py`.
@@ -352,9 +384,21 @@ Para probar: `cad/demo/motor_refrigerado.step`, un motor con camisa de 1.5 mm y 
 | `termico/`, `pared_T.npz` | resultado del térmico, y la temperatura de la pared al apagar (la lee el CFD) |
 | `render/` | videos, con su portada y sus ajustes |
 | `modal.json`, `colab/` | la corrida de Modal en marcha y los cuadernos hechos |
-| `cfd3d/`, `cfdcuna/` | lo mismo para la Corrida 3D y la de cuña; los cuadros guardan solo los cortes, y `estado_final.npz` el campo 3D entero del último instante |
+| `cfd3d/`, `cfdcuna/` | lo mismo para la Corrida 3D y la de cuña. Cada cuadro lleva los cortes y, si se guarda [todo el volumen](#ver-el-gas-en-3d), un valor por celda (tabla de abajo). `volumen_final.npz` es el último instante de una corrida que solo guardó cortes; se puede borrar, se vuelve a armar |
 | `vol_<canal>.npz/.json` | volumen de cada canal de refrigeración |
 | `*.log` | registro de cada trabajo, siempre en español: se traduce al mostrarlo |
+
+Dentro de un cuadro `f_XXXX.npz` con todo el volumen, un valor por celda en el orden de `malla.npz`:
+
+| Nombre | Qué es |
+|---|---|
+| `vol_T`, `vol_p`, `vol_M` | temperatura [K], presión [kPa] y Mach |
+| `vol_u`, `vol_v`, `vol_w` | velocidad [m/s] en x, y, z del CAD; en la cuña, axial, radial y de giro |
+| `vol_Yo`, `vol_Yf`, `vol_Yp` | fracción en masa de oxidante, combustible y productos; el resto es aire |
+| `vol_liq`, `gota_X`, `gota_m`, `gota_n`, `gota_T`, `gota_v`, `gota_g` | con líquido: kg de líquido por m³, y de cada paquete su posición [mm], masa, número de gotas, temperatura, velocidad y propelente |
+| `vol_ijk`, `vol_nivel` | si la malla sigue al flujo: sitio y tamaño de cada celda en ese cuadro |
+
+Van en `float16`, que redondea a menos de 0.05 %; `entradas.py` (`CFD["volumen_tipo"]`) permite pasar a `float32`, 2.5 veces más grande.
 
 En la carpeta del programa: `preferencias.json` (el idioma) y `reacciones_usuario.json` (tus reacciones). Ninguno se sube al repositorio.
 
@@ -377,6 +421,7 @@ En la carpeta del programa: `preferencias.json` (el idioma) y `reacciones_usuari
 | `geometria/fusionar.py` | fusiona los cuerpos del STEP en un proceso aparte, con límite de tiempo |
 | `combustion/cfd_general.py` | CFD 2D, axisimétrico con giro o plano, sobre la malla de celdas (se puede correr solo; `--reaccion ETANOL_N2O` cambia la reacción) |
 | `combustion/propelentes.json` | entalpías de propelentes (NASA CEA) y cp de vapores (NASA-7, de Cantera) para las reacciones personalizadas |
+| `programa/gas_vista.py` | el gas para el visor 3D: corta el volumen por cualquier plano, lo pasa a la rejilla del dibujo en volumen, lo lleva a la superficie y arma el último instante de las corridas viejas |
 | `sim/termico_general.py`, `programa/termico_vista.py` | el térmico, y lo que se le manda de él al visor |
 | `sim/render_general.py`, `sim/render_escena.py` | videos con ParaView |
 | `remoto/paquete.py`, `modal_general.py`, `colab_general.py` | correr en Modal o Colab |
@@ -388,6 +433,8 @@ En la carpeta del programa: `preferencias.json` (el idioma) y `reacciones_usuari
 | `programa/web/termico.js`, `videos.js` | paneles del térmico y de los videos |
 | `programa/web/refri.js` | panel de los canales con líquido y sus resultados |
 | `programa/web/visor.js` | el visor 3D (sólido, gas, pluma, tapas, cortes) |
+| `programa/web/visor_campo.js`, `gas3d.js` | el mismo visor con los campos del CFD sobre el corte, y sus botones |
+| `programa/web/volumen.js` | el gas en volumen: suma color a lo largo de cada línea de visión, en la tarjeta gráfica |
 | `programa/web/idioma.js`, `programa/idioma.py` | la traducción: en la interfaz, y en lo que Python escribe o dibuja por su cuenta |
 | `programa/web/idiomas/en.json` | los textos en inglés |
 | `programa/revisar_idioma.py` | dice qué textos faltan por traducir y cuáles sobran |
@@ -409,14 +456,14 @@ Si falta una traducción, sale el español; no se rompe nada.
 
 | Qué | Estado | Mientras tanto |
 |---|---|---|
-| **Manuales en inglés** | la interfaz y el README de la portada ya están; este manual, `ECUACIONES.md` y los de `combustion/` siguen en español | — |
+| **Manuales en inglés** | la interfaz y el README de la portada ya están; `ECUACIONES.md` también (`EQUATIONS.md`); este manual y los de `combustion/` siguen en español | — |
 | **Primera corrida real en Colab** | probado solo simulado | Modal o local |
 | **Crisis de ebullición** en los canales | solo avisa de que la pared pasa la temperatura de ebullición | subir caudal o presión hasta que no salga el aviso |
 | **CFD del líquido refrigerante** | el líquido se calcula como una corriente media por sección | para repartos entre canales, un canal por corrida |
 | **N₂O como refrigerante** | faltan su viscosidad y su conductividad | — |
 | **Paso de tiempo local** (celdas gruesas con Δt mayor, como en Fluent) | sin empezar: hoy la celda más fina fija el Δt de todas | "Lo más fino" un nivel arriba duplica el paso |
 | **Que el gas se lleve el metal fundido** | el líquido se queda en su sitio | leer desde cuándo funde |
-| **Gotas en los videos** | solo se ven en los cortes de Resultados | — |
+| **Gotas en los videos y en 3D** | se ven sobre los cortes de Resultados; cada cuadro ya guarda la posición de los paquetes, falta dibujarlos como puntos | — |
 | **Película de líquido en la pared** (film cooling) | la gota resbala por la pared, pero no la enfría | — |
 
 ### Límites que no son botones

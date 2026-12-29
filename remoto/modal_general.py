@@ -337,10 +337,13 @@ def seguir(carpeta, cada=6.0):
             print(L[visto:], end="", flush=True)
             visto = len(L)
         pr = json.loads(N.leer(f"{pre}/progreso.json") or b"{}")
+        ver = lambda: progreso(pr.get("frac", 0.0), f"Modal {R['gpu']} · {R['usd']:.2f} de {R['tope_usd']:.2f} USD · {pr.get('msg') or 'arrancando el contenedor'}"
+                               + (f" · faltan {R['faltan']} cuadros por bajar" if R.get("faltan", 0) > 3 else ""))
+        ver()
         if not o.get("banco"):
-            nuevos = _bajar_cuadros(N, pre, sal, dim, R, limpio=empezo or R["bajados"] > 0)
+            nuevos = _bajar_cuadros(N, pre, sal, dim, R, limpio=empezo or R["bajados"] > 0, corta=cortar, plazo=None if fin is not None else 15.0)
             empezo = empezo or nuevos
-        progreso(pr.get("frac", 0.0), f"Modal {R['gpu']} · {R['usd']:.2f} de {R['tope_usd']:.2f} USD · {pr.get('msg') or 'arrancando el contenedor'}")
+            ver()
         _escribir(carpeta, R)
         if fin is not None:
             break
@@ -368,12 +371,18 @@ def seguir(carpeta, cada=6.0):
                 R["medida"] = dict(s_paso=s, dt_ns=dt)
                 print(f"medido: {s * 1e3:.2f} ms por paso con {R['celdas']:,} celdas en {R['gpu']}", flush=True)
     else:
-        _bajar_cuadros(N, pre, sal, dim, R, limpio=empezo or R["bajados"] > 0)
+        for _ in range(5):                                     # lo que se calculó se baja siempre, también si se canceló
+            _bajar_cuadros(N, pre, sal, dim, R, limpio=empezo or R["bajados"] > 0)
+            if not R.get("faltan"):
+                break
+            time.sleep(3)
         progreso(0.99, "bajando el estado final")
         b = N.leer(f"{pre}/proyecto/{sal.name}/estado_final.npz") if R["bajados"] else None
         if b:
             (sal / "estado_final.npz").write_bytes(b)
-        bajado = bool(b) or not R["bajados"]
+        bajado = (bool(b) or not R["bajados"]) and not R.get("faltan")
+        if R.get("faltan"):
+            print(f"faltan {R['faltan']} cuadros por bajar: la corrida se queda en Modal (volumen {SERVICIO}, {c})", flush=True)
         I = json.loads((sal / "serie.json").read_text())["info"] if R["bajados"] and (sal / "serie.json").exists() else {}
         if I.get("s_paso") and fin["fin"] in ("ok", "tope"):
             anotar_medida(R["gpu"], str(o.get("precision", "64")), dim, R["celdas"], I["s_paso"], R.get("arbol"))
@@ -392,8 +401,19 @@ def seguir(carpeta, cada=6.0):
     print(f"{msg} · {R['usd']:.2f} USD", flush=True)
 
 
-def _bajar_cuadros(N, pre, sal, dim, R, limpio):
-    """Baja serie.json, las imágenes en vivo y los cuadros que falten. Devuelve si ya había algo."""
+def _recortar(x, n0, n):
+    """La serie sin los instantes cuyo cuadro no ha llegado: todo lo que se guarda por instante es una lista de n0 valores."""
+    if isinstance(x, dict):
+        return {k: _recortar(v, n0, n) for k, v in x.items()}
+    return x[:n] if isinstance(x, list) and len(x) == n0 else x
+
+
+def _bajar_cuadros(N, pre, sal, dim, R, limpio, corta=(), plazo=None):
+    """Baja serie.json, las imágenes en vivo y los cuadros que falten. Devuelve si ya había algo.
+
+    Con el volumen entero cada cuadro son decenas de MB y con una conexión lenta tarda más en bajar que en calcularse. Por eso cada
+    vuelta baja cuadros durante `plazo` segundos y deja la serie hasta el último que llegó; lo demás queda para la siguiente."""
+    import paquete as P
     r = f"{pre}/proyecto/{sal.name}"
     S = N.leer(f"{r}/serie.json")
     if not S:
@@ -402,28 +422,47 @@ def _bajar_cuadros(N, pre, sal, dim, R, limpio):
         n = len(json.loads(S)["serie"]["t_ms"])
     except (ValueError, KeyError):
         return False
-    if R["bajados"] == n:
+    if R["bajados"] == n and not R.get("faltan"):
         return True
     (sal / "campos").mkdir(parents=True, exist_ok=True)
     if not limpio and not R["opciones"].get("continuar"):       # corrida nueva: los cuadros de la anterior no son suyos
         for f in (sal / "campos").glob("*.npz"):
             f.unlink()
-        for f in ("estado_final.npz", "malla.npz", "gas_seccion.json"):
+        for f in ("estado_final.npz", "malla.npz", "gas_seccion.json", "gas_superficie.npz", "volumen_final.npz", "volumen_final.error"):
             (sal / f).unlink(missing_ok=True)
+    P.poner_superficie(sal.parent, sal)
+    R["faltan"] = n - sum((sal / "campos" / f"f_{i:04d}.npz").exists() for i in range(n))
+    t0, hay = time.time(), n
     for i in range(n):
         f = sal / "campos" / f"f_{i:04d}.npz"
         if not f.exists():
+            if corta or plazo is not None and time.time() - t0 > plazo:       # que ni Cancelar ni las gráficas esperen a que bajen todos
+                hay = i
+                break
+            if plazo is None and R["faltan"] > 3:
+                progreso(i / n, f"bajando el cuadro {i + 1} de {n}")
             b = N.leer(f"{r}/campos/f_{i:04d}.npz")
-            if b is None:
-                return True                                    # aún no se ve completo en el volumen: en la próxima vuelta
-            f.write_bytes(b)
+            if b is None:                                      # aún no se ve completo en el volumen: en la próxima vuelta
+                hay = i
+                break
+            tmp = f.with_suffix(".tmp")                        # un cuadro a medias parecería bajado
+            tmp.write_bytes(b)
+            tmp.replace(f)
+            R["faltan"] -= 1
     for x in N.listar(r):
         if x.startswith("vivo_") or x in ("malla.npz", "gas_seccion.json") and not (sal / x).exists():
             b = N.leer(f"{r}/{x}")
             if b:
                 (sal / x).write_bytes(b)
-    (sal / "serie.json").write_bytes(S)
-    R["bajados"] = n
+    if hay:
+        J = json.loads(S)
+        if hay < n:
+            J["serie"] = _recortar(J["serie"], n, hay)
+            J["info"].update(cuadros=hay, t_ms=J["serie"]["t_ms"][-1])
+        tmp = sal / "serie.tmp"
+        tmp.write_text(json.dumps(J, ensure_ascii=False))
+        tmp.replace(sal / "serie.json")
+    R["bajados"] = hay
     return True
 
 

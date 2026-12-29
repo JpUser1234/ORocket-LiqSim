@@ -55,5 +55,15 @@
   "s_paso": 0.0208,
   "t": "2026-12-27",
   "simulado": false
+ },
+ {
+  "gpu": "A100-40GB",
+  "precision": "64",
+  "dim": 3,
+  "celdas": 2204782,
+  "arbol": false,
+  "s_paso": 0.025,
+  "t": "2026-12-28",
+  "simulado": false
  }
 ]
