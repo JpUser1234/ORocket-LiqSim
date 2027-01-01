@@ -4,19 +4,23 @@ __pycache__/
 .claude/
 
 # lo que genera el programa en cada computadora
-/proyectos/
-/resultados/
-/programa/programa.log
+/projects/
+/results/
+/renders/
+/programa.log
 /reacciones_usuario.json
 /preferencias.json
 
 # CAD: solo los modelos de prueba
 /cad/*
-!/cad/LEEME.md
+!/cad/README.md
 !/cad/demo/
 
-# pesados o que se rehacen con los scripts
-/renders/*
-!/renders/Pic/
-/colab/*.zip
+# bocetos de la interfaz
 /ui/
+
+# nombres de antes de 2027: los datos de una copia vieja no se suben por accidente
+/proyectos/
+/resultados/
+/colab/
+/programa/

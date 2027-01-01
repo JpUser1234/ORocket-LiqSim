@@ -4,7 +4,7 @@
 
 **Import the STEP file of a liquid-propellant rocket engine, tell it where the gas enters and leaves, and simulate the combustion, the thrust and the heat going into the wall.** All from one window, on your own computer or on a rented GPU.
 
-![Mach number in a rocket engine simulated in 3D](documentos/img/mach.gif)
+![Mach number in a rocket engine simulated in 3D](docs/images/mach.gif)
 
 *Gas Mach number in the Mojave Sphinx engine burning E85 and N₂O: a full 360° 3D run with 2.19 million cells, 2 ms simulated in 17 minutes of GPU time. The flow was solved and rendered with the code in this repository.*
 
@@ -23,39 +23,39 @@
 
 ## What it looks like
 
-![Gas temperature in the same engine](documentos/img/temperatura.gif)
+![Gas temperature in the same engine](docs/images/temperatura.gif)
 
 *Temperature in the same simulation. Inside the engine the flow is axisymmetric; the plume is not, and only a 3D run shows it.*
 
 ### The injector is simulated too
 
-![Jet from the Mojave Sphinx injector entering the chamber](documentos/img/inyector.gif)
+![Jet from the Mojave Sphinx injector entering the chamber](docs/images/inyector.gif)
 
 *Startup of the same engine with its injector: the propellants enter as vapor at 300 psi through the ports in the STEP file, pass through the orifices and reach Mach ~3 as they enter a chamber that starts full of air. 1.66 million cells, 3 ms simulated in 7 minutes of GPU time (0.28 USD). This is only the startup: at 3 ms the chamber has barely begun to build pressure.*
 
 ### The program
 
-![Boundaries](documentos/img/contornos.png)
+![Boundaries](docs/images/contornos.png)
 
 *Boundaries: each cap is an inlet, an outlet or a wall, and you decide which.*
 
-![Mach number on the engine cut open, with the plume in 3D](documentos/img/visor3d.gif)
+![Mach number on the engine cut open, with the plume in 3D](docs/images/visor3d.gif)
 
 *Results on the engine itself: rotate it, cut it and play it. Here, the Mach number over 5 ms with a quarter of the engine removed. Slow gas turns transparent, so the plume shows its real shape. The propellants enter as vapor at the real engine's flow rate (1.13 kg/s, O/F 2.1) into a chamber that starts lit; at 5 ms its pressure is still rising. 2.2 million cells, 24 minutes of GPU time (0.95 USD).*
 
-![Gas temperature through a see-through engine](documentos/img/visor3d_vuelta.gif)
+![Gas temperature through a see-through engine](docs/images/visor3d_vuelta.gif)
 
 *The last instant of the same run without a cut: the metal turns see-through and the gas shows its temperature. Cold gas is transparent.*
 
-![Results](documentos/img/resultados.png)
+![Results](docs/images/resultados.png)
 
 *The same results as flat slices, lengthwise and across.*
 
-![Engine wall with cooling](documentos/img/termico.png)
+![Engine wall with cooling](docs/images/termico.png)
 
 *Wall temperature of a test engine with an ethanol cooling jacket after a 4 s burn. The “?” bubbles explain each field.*
 
-![Reaction window](documentos/img/reaccion.png)
+![Reaction window](docs/images/reaccion.png)
 
 *Propellants, O/F ratio and energy, with the chemical equilibrium recomputed on the spot.*
 
@@ -68,10 +68,10 @@ git clone https://github.com/JpUser1234/ORocket-LiqSim.git
 cd ORocket-LiqSim
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-./programa/iniciar.sh
+./iniciar.sh
 ```
 
-- `./programa/iniciar.sh --menu` adds it to your applications menu as “Engine CFD”. With `--navegador` it opens in your browser instead of its own window.
+- `./iniciar.sh --menu` adds it to your applications menu as “Engine CFD”. With `--navegador` it opens in your browser instead of its own window.
 - It starts in your system's language: Spanish if that is what you use, English otherwise.
 - Videos need [ParaView](https://www.paraview.org) (`pvbatch`) and `ffmpeg` installed on the system.
 - To use Modal: `.venv/bin/pip install modal`, then `.venv/bin/python -m modal setup`.
@@ -85,7 +85,7 @@ python3 -m venv .venv
 5. **2D run → Run.** The fields and plots update while it runs.
 6. Once you are happy with it, repeat in 3D, compute the **Engine wall** and make the **Video**.
 
-The full manual is in [`programa/README.md`](programa/README.md) (in Spanish).
+The full manual is in [`docs/MANUAL.md`](docs/MANUAL.md) (in Spanish).
 
 ## How long it takes and what it costs
 
@@ -128,26 +128,29 @@ It is useful for comparing designs and understanding the flow. **Do not use it a
 
 | Folder | What is in it |
 |---|---|
-| `programa/` | the window, the local server, the STEP reader and the meshers |
-| `combustion/` | chemistry and flow solvers (2D, wedge, 3D, adaptive mesh, droplets), written in [JAX](https://github.com/jax-ml/jax) for the GPU and compiled with [numba](https://numba.pydata.org) for the CPU |
-| `sim/` | wall temperature, cooling, radiation and videos |
-| `remoto/`, `colab/` | running on Modal and Google Colab |
-| `geometria/` | CAD analysis |
+| `src/app/` | the window, the local server, the STEP reader and the meshers |
+| `src/combustion/` | chemistry and flow solvers (2D, wedge, 3D, adaptive mesh, droplets), written in [JAX](https://github.com/jax-ml/jax) for the GPU and compiled with [numba](https://numba.pydata.org) for the CPU |
+| `src/sim/` | wall temperature, cooling, radiation and videos |
+| `src/remote/` | running on Modal and Google Colab |
+| `src/geometry/` | CAD analysis |
+| `src/entradas.py` | propellants, materials and default values, all in one file |
+| `tests/` | checks of the adaptive mesh and the droplets; the other solvers carry theirs (`--pruebas`) |
+| `docs/` | manual, equations, technical notes and images |
 | `cad/demo/` | test engines |
-| `entradas.py` | propellants, materials and default values, all in one file |
+| `projects/`, `results/`, `renders/` | what the program and the scripts produce on your computer; Git ignores them |
 
 The interface is fully translated; the code comments and most of the detailed documents below are in Spanish:
 
-- [`documentos/ARCHITECTURE.md`](documentos/ARCHITECTURE.md): how the code works inside, how to extend it and how to keep a private copy (in English).
-- [`programa/README.md`](programa/README.md): the program's manual and what is left to do.
-- [`programa/EQUATIONS.md`](programa/EQUATIONS.md): where each equation comes from (in English).
-- [`combustion/README.md`](combustion/README.md): the physics and the numerical method.
-- [`combustion/CONFIGURACION_Y_LECCIONES.md`](combustion/CONFIGURACION_Y_LECCIONES.md): setup, checks and mistakes made along the way.
-- [`NOTAS_TECNICAS.md`](NOTAS_TECNICAS.md): the study that started it all, the wall of the Mojave Sphinx at 2200 K, with its data and assumptions.
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): how the code works inside, how to extend it and how to keep a private copy (in English).
+- [`docs/MANUAL.md`](docs/MANUAL.md): the program's manual and what is left to do.
+- [`docs/EQUATIONS.md`](docs/EQUATIONS.md): where each equation comes from (in English).
+- [`docs/COMBUSTION.md`](docs/COMBUSTION.md): the physics and the numerical method.
+- [`docs/CONFIGURACION_Y_LECCIONES.md`](docs/CONFIGURACION_Y_LECCIONES.md): setup, checks and mistakes made along the way.
+- [`docs/NOTAS_TECNICAS.md`](docs/NOTAS_TECNICAS.md): the study that started it all, the wall of the Mojave Sphinx at 2200 K, with its data and assumptions.
 
 ## Credits and license
 
 - The test engine and the reference operating data come from **Mojave Sphinx** and **HalfCatSim**, by [Half Cat Rocketry](https://www.halfcatrocketry.com), published under the GPL v3.
-- Built with [gmsh](https://gmsh.info), [JAX](https://github.com/jax-ml/jax), [numba](https://numba.pydata.org), [ParaView](https://www.paraview.org), [three.js](https://threejs.org), [Preact](https://preactjs.com) and [Qt for Python](https://doc.qt.io/qtforpython). The licenses of everything bundled are in `programa/web/vendor/licencias/`.
+- Built with [gmsh](https://gmsh.info), [JAX](https://github.com/jax-ml/jax), [numba](https://numba.pydata.org), [ParaView](https://www.paraview.org), [three.js](https://threejs.org), [Preact](https://preactjs.com) and [Qt for Python](https://doc.qt.io/qtforpython). The licenses of everything bundled are in `src/app/web/vendor/licenses/`.
 
 This project is released under the [GPL, version 3 or later](LICENSE).
